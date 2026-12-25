@@ -370,22 +370,38 @@ class MenuApi {
     },
   );
 
+  /// The entries an agent can select, those of submenus included.
+  List<MenuEntry> _agentEntries() {
+    final all = <MenuEntry>[];
+    void visit(List<MenuEntry> entries) {
+      for (final entry in entries) {
+        if (entry.kind != MenuEntryKind.separator &&
+            entry.kind != MenuEntryKind.group) {
+          all.add(entry);
+        }
+        visit(entry.children);
+      }
+    }
+
+    visit(_controller.entries);
+    return all;
+  }
+
+  Iterable<AgentItem> _agentItems() => [
+    for (final entry in _agentEntries())
+      AgentItem(
+        entry.id,
+        entry.label,
+        disabled: entry.disabled,
+        confirm: _controller.agentConfirm(entry.id),
+      ),
+  ];
+
   Map<String, AgentMethod> _agentActions() {
     final c = _controller;
     MenuEntry? resolve(Object? input) {
       if (input is! String) return null;
-      final all = <MenuEntry>[];
-      void visit(List<MenuEntry> entries) {
-        for (final entry in entries) {
-          if (entry.kind != MenuEntryKind.separator &&
-              entry.kind != MenuEntryKind.group) {
-            all.add(entry);
-          }
-          visit(entry.children);
-        }
-      }
-
-      visit(c.entries);
+      final all = _agentEntries();
       final byId = all.where((e) => e.id == input);
       if (byId.length == 1) return byId.single;
       final byLabel = all.where((e) => e.label == input);
@@ -422,6 +438,7 @@ final menuPrimitive =
       observedKey: 'open',
       restore: (api, open) => api.setOpen(open),
       agentActions: (_, api) => api._agentActions(),
+      agentItems: (_, api) => api._agentItems(),
       bindings: (api) => {'group-label': api._groupLabels.bind},
       parts: (_, api) => (
         trigger: PrimitiveSlot<MenuTriggerProps, MenuTriggerState>(

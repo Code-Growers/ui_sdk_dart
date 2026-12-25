@@ -3,7 +3,8 @@
 // ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 import 'option_groups.dart';
-import 'observation_names.dart' show visibleObservationChoice;
+import 'observation_names.dart'
+    show agentChoiceConfirm, agentConfirm, visibleObservationChoice;
 import 'hidden_options.dart';
 import 'list_option_reveal.dart';
 import 'scroll_picker.dart' show pagedElsewhere;
@@ -122,6 +123,7 @@ class _ListboxState extends State<SdkListbox> {
   Iterable<AgentItem>? renderedItems() {
     final root = kIsWeb ? list.currentNode : null;
     if (root == null) return null;
+    final region = agentConfirm(root);
     final byId = {
       for (final option in component.controller.options)
         optionId(option.value): option,
@@ -135,7 +137,16 @@ class _ListboxState extends State<SdkListbox> {
         continue;
       }
       final option = byId.remove(node.id);
-      if (option != null) items.add(option.agentItem);
+      if (option == null) continue;
+      final item = option.agentItem;
+      items.add(
+        AgentItem(
+          item.value,
+          item.label,
+          disabled: item.disabled,
+          confirm: agentChoiceConfirm(node, region) ?? item.confirm,
+        ),
+      );
     }
     return items;
   }

@@ -542,11 +542,16 @@ abstract class SuggestionsController
           option.value,
           option.label,
           disabled: blocked(option),
+          confirm: option.confirm,
           // One only the empty query lists shows only while the query is.
           suggestion: !listed.contains(option.value),
         ),
     }.values;
   }
+
+  /// What a person must approve for an agent's [step] beside the marks of
+  /// [agentItems].
+  Iterable<String?> agentConfirms(AgentStep step) => const [];
 
   bool setQuery(String text) => _setQuery(text, SuggestionReason.imperative);
   bool _setQuery(String text, SuggestionReason reason) {
@@ -583,6 +588,7 @@ abstract class SuggestionsController
       dataPreviewLimit: agentDataPreviewLimit,
       key: 'value',
       items: () => agentItems,
+      stepConfirms: agentConfirms,
       action: 'setValue',
       label: label,
       resolvePlaceholder: resolvePlaceholder,
@@ -952,6 +958,7 @@ class ComboboxController extends SuggestionsController {
           option.label,
           group: option.group,
           keywords: option.keywords,
+          confirm: option.confirm,
         );
       }
     }
@@ -1089,14 +1096,31 @@ class ComboboxController extends SuggestionsController {
     notifyListeners();
   }
 
+  /// The marks of the options [step] picks or takes out. An option keeps its
+  /// mark after a search or the owner replaced the list it came from.
+  @override
+  Iterable<String?> agentConfirms(AgentStep step) {
+    if (step.action != 'setValue' && step.action != 'clear') return const [];
+    final changed = {
+      ...selected,
+      for (final argument in step.arguments) ...?_agentValues(argument),
+    };
+    return [
+      for (final option in _selection.options)
+        if (changed.contains(option.value)) option.confirm,
+    ];
+  }
+
+  List<String>? _agentValues(Object? input) => agentChoiceValues(
+    input,
+    _selection.options.map((option) => option.agentItem),
+    allowCustomValue: allowCustomValue,
+  );
+
   @override
   bool _applyAgentValue(Object? input) {
     if (input == null) return applyValue(null);
-    final values = agentChoiceValues(
-      input,
-      _selection.options.map((option) => option.agentItem),
-      allowCustomValue: allowCustomValue,
-    );
+    final values = _agentValues(input);
     return values != null && applyValue(values);
   }
 

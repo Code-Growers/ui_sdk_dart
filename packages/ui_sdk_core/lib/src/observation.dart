@@ -108,6 +108,14 @@ class AgentItem {
   /// since a person couldn't, and its marks can't be read.
   final bool suggestion;
 
+  AgentItem _withConfirm(String? confirm) => AgentItem(
+    value,
+    label,
+    disabled: disabled,
+    confirm: confirm,
+    suggestion: suggestion,
+  );
+
   /// An exact value wins over labels. A folded label must name a single item.
   static AgentItem? resolve(Iterable<AgentItem> items, String target) =>
       resolveAll(items, [target])?.single;
@@ -157,8 +165,14 @@ class AgentButton {
     this.press,
     this.disabled = false,
     this.confirm,
+    this.key,
   });
   final String text;
+
+  /// Tells it from another button with the same text, like its element or the
+  /// toast it's in. A press that waited for a person only presses the button
+  /// they approved.
+  final Object? key;
 
   /// What clicking it does.
   final FutureOr<void> Function()? press;
@@ -585,6 +599,10 @@ mixin ObservationPlacement {
   bool Function()? surroundingSecret;
   bool isInSecretScope() => surroundingSecret?.call() == true;
 
+  /// What a person must approve before an agent acts on anything in the region
+  /// around the component, like `data-agent-confirm`. Read for every step.
+  String? Function()? surroundingConfirm;
+
   bool Function()? surroundingHidden;
   bool isInHiddenScope() => surroundingHidden?.call() == true;
 
@@ -741,6 +759,20 @@ class ObservationRegistry {
     void Function()? commit,
     Map<String, Object? Function()> Function()? reads,
     AgentRefusalReason? explainRefusal,
+
+    /// More that every step on the control needs approved, like the mark of
+    /// the group it belongs to. Read for every step.
+    String? Function()? resolveConfirm,
+
+    /// What a step needs approved for what else it changes, like the other
+    /// members of a group.
+    AgentStepConfirms? stepConfirms,
+
+    /// The items a step changes beside those it names, by value.
+    AgentStepItems? stepItems,
+
+    /// Whether the control refuses what a step names, before anyone is asked.
+    bool Function(AgentStep step)? refuses,
   }) {
     if (dataPreviewLimit != null && dataPreviewLimit < 0) {
       throw RangeError.value(dataPreviewLimit, 'dataPreviewLimit');
@@ -782,7 +814,12 @@ class ObservationRegistry {
           .._trigger = (trigger ?? () => placement?.trigger?.call())
           .._commit = commit
           .._readers = reads
-          .._refusalReason = explainRefusal;
+          .._refusalReason = explainRefusal
+          .._surroundingConfirm = (() => placement?.surroundingConfirm?.call())
+          .._resolveConfirm = resolveConfirm
+          .._stepConfirms = stepConfirms
+          .._stepItems = stepItems
+          .._refuses = refuses;
     _entries[ref] = control;
     return control;
   }
@@ -1153,10 +1190,82 @@ class ObservationRegistry {
     () => _queryClosed(text, component, _Look(allow, cancel)..noted = []),
   );
 
+  /// Work that isn't an agent's call but changes what one can, like a
+  /// restore or a staged preview, waits for its turn too. What starts while a
+  /// step's action runs, like the undo of a button an agent pressed, can be
+  /// what the action waits for, so it starts at once, and the steps and calls
+  /// after it wait for it. So does what an `allow` callback starts, or a
+  /// revert of what it staged, [from] that callback's turn.
+  Future<T> _inTurn<T>(Future<T> Function() run, {Object? from}) {
+    from ??= Zone.current[this];
+    if (_actions > 0 || from != null && identical(from, _current)) {
+      final next = run();
+      late final Future<void> begun;
+      begun =
+          Future.wait([
+            ?_begun,
+            next.then<void>((_) {}, onError: (Object _) {}),
+          ]).whenComplete(() {
+            if (identical(_begun, begun)) _begun = null;
+          });
+      _begun = begun;
+      return next;
+    }
+    return _serial(() {
+      // What the last call left behind isn't this one's.
+      _callCancel = null;
+      _looked.clear();
+      return run();
+    });
+  }
+
+  /// The call whose turn it is, or that ran last.
+  Object? _current;
+
+  /// Runs an `allow` callback, marking what it starts as part of this turn.
+  T _asking<T>(T Function() ask) => runZoned(ask, zoneValues: {this: _current});
+
+  /// How many actions of steps run now.
+  int _actions = 0;
+
+  /// The work they started that hasn't ended.
+  Future<void>? _begun;
+
+  /// Waits for that work, or until [cancel] ends the call. Whether the call
+  /// goes on.
+  Future<bool> _othersDone(Future<void>? cancel) async {
+    bool cancelled() => _callCancelled && identical(_callCancel, cancel);
+    while (_begun != null && !cancelled()) {
+      await Future.any([_begun!, ?cancel]);
+    }
+    return !cancelled();
+  }
+
+  Future<T> _asStep<T>(FutureOr<T> Function() run) async {
+    _actions++;
+    try {
+      return await run();
+    } finally {
+      _actions--;
+    }
+  }
+
   Future<T> _serial<T>(Future<T> Function() run) {
+    Future<T> begin() {
+      _current = Object();
+      return run();
+    }
+
     final previous = _running;
     // With nothing running, the first step starts at once.
-    final next = previous == null ? run() : previous.then((_) => run());
+    final next = previous == null && _begun == null
+        ? begin()
+        : Future.value(previous).then((_) async {
+            while (_begun != null) {
+              await _begun;
+            }
+            return begin();
+          });
     late final Future<void> done;
     done = next.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
       if (identical(_running, done)) _running = null;
@@ -1226,12 +1335,13 @@ class ObservationRegistry {
     }
 
     for (var step in steps) {
-      if (_callCancelled && identical(_callCancel, cancel)) {
-        return result(
-          AgentStatus.cancelled,
-          '${step.action} on ${step.ref} was cancelled.',
-        );
-      }
+      AgentResult cancelled() => result(
+        AgentStatus.cancelled,
+        '${step.action} on ${step.ref} was cancelled.',
+      );
+      if (_callCancelled && identical(_callCancel, cancel)) return cancelled();
+      // An undo that the step before started can wait for a person.
+      if (_begun != null && !await _othersDone(cancel)) return cancelled();
       var declared = false;
       if (_paths[step.ref] case final paths? when _canReveal(step.ref)) {
         declared = true;
@@ -1246,6 +1356,7 @@ class ObservationRegistry {
           );
           if (status != AgentStatus.completed) return result(status);
           await reveal.settled?.call();
+          if (_begun != null && !await _othersDone(cancel)) return cancelled();
         }
         if (!paths.contains(reveal)) return result(AgentStatus.unavailable);
       }
@@ -1732,13 +1843,18 @@ class ObservationRegistry {
         .where((other) => sameObservedValue(other.value, value))
         .firstOrNull;
     // Looking opens nothing a person must approve: a step of its own asks them.
+    // Nor one that closes a marked place.
     bool marked(ObservedControl holder) =>
-        holder.confirm != null || closed(holder)?.confirm != null;
+        closed(holder)?.confirm != null ||
+        holder
+            ._marksFor(AgentStep(holder.ref, place.action, [value]))
+            .isNotEmpty;
     var holder = _holderOf(place);
     if (holder == null || closed(holder) == null || marked(holder)) return null;
     if (look.allow case final allow?) {
       final step = AgentStep(holder.ref, place.action, [value]);
-      final decision = allow(holder._snapshot(), step);
+      final asked = holder;
+      final decision = _asking(() => allow(asked._snapshot(), step));
       final bool allowed;
       if (decision is Future<bool>) {
         final timeout = confirmationTimeout;
@@ -2235,18 +2351,18 @@ class ObservationRegistry {
   /// Whether the step that failed named something the page doesn't have.
   bool _guessed = false;
 
-  /// Asks [allow] about a step once for its arguments and confirm. Returns
+  /// Asks [allow] about a step once for its arguments and [marks]. Returns
   /// why it can't run, with its message, or null once it may.
   FutureOr<AgentStatus?> _ask(
     ObservedControl control,
     AgentStep step,
-    String? confirm,
+    List<String> marks,
     String what,
     FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
-    Set<String> asked,
+    _Approved approved,
   ) {
-    final key = '${_shown(step.arguments)}|$confirm';
-    if (asked.contains(key)) return null;
+    if (approved.covers(step, marks)) return null;
+    final confirm = _joined(marks);
     if (confirm != null && allow == null) {
       _stepMessage =
           'Needs a person: "$confirm". Ask them to $what themselves.';
@@ -2259,12 +2375,14 @@ class ObservationRegistry {
             : 'The app refused ${step.action} on ${control.ref}.';
         return AgentStatus.refused;
       }
-      asked.add(key);
+      approved.add(step, marks);
       return null;
     }
 
     if (allow == null) return answer(true);
-    final decision = allow(control._snapshot()._withConfirm(confirm), step);
+    final decision = _asking(
+      () => allow(control._snapshot()._withConfirm(confirm), step),
+    );
     if (decision is! Future<bool>) return answer(decision);
     final timeout = confirmationTimeout;
     var waiting = timeout == null ? decision : decision.timeout(timeout);
@@ -2293,6 +2411,213 @@ class ObservationRegistry {
       },
     );
   }
+
+  /// The items a step names, by value.
+  List<AgentItem> _namedItems(ObservedControl control, AgentStep step) {
+    if (control.secret || !_takesItems(step.action)) return const [];
+    final named = {
+      for (final argument in step.arguments) ..._chosenOf(argument),
+    };
+    if (named.isEmpty) return const [];
+    return [
+      for (final (:item, :marks) in _markedItems(control))
+        if (named.contains(item.value)) item._withConfirm(_joined(marks)),
+    ];
+  }
+
+  /// Whether [action] takes a component's items, and not text a person types.
+  static bool _takesItems(String action) => const {
+    'setValue',
+    'setSelected',
+    'setChecked',
+    'setExpanded',
+    'select',
+    'choose',
+    'open',
+    'close',
+    'toggle',
+    'expand',
+    'collapse',
+    'reveal',
+    'press',
+    'run',
+  }.contains(action);
+
+  /// The step with the value of each item it names by its label, so a person
+  /// or an app's `allow` decides on the item that is then taken. Text that
+  /// names no item stays as it is. Null when a label names several items.
+  AgentStep? _byValue(ObservedControl control, AgentStep step) {
+    if (control.secret ||
+        !_takesItems(step.action) ||
+        // Its value is text, which a person can type too.
+        control.component == 'autocomplete' ||
+        // Their values are numbers.
+        const {
+          'slider',
+          'number-input',
+          'rating',
+        }.contains(control.component)) {
+      return step;
+    }
+    final named = [
+      for (final argument in step.arguments)
+        if (argument is String)
+          argument
+        else if (argument is Iterable)
+          ...argument.whereType<String>(),
+    ];
+    if (named.isEmpty) return step;
+    final data = [...?control._items?.call()];
+    if (data.isEmpty) return step;
+    final values = <String, String>{};
+    final folded = {for (final name in named) name: _foldAgentText(name)};
+    final folds = folded.values.toSet()..remove('');
+    final known = <String>{};
+    final alike = <String, List<AgentItem>>{};
+    for (final item in data) {
+      known.add(item.value);
+      // A menu's disabled entry doesn't make an enabled one's name unclear.
+      if (control.component == 'menu' && item.disabled) continue;
+      final fold = _foldAgentText(item.label);
+      if (folds.contains(fold)) (alike[fold] ??= []).add(item);
+    }
+    for (final MapEntry(key: name, value: fold) in folded.entries) {
+      if (known.contains(name)) continue;
+      var matches = alike[fold] ?? const <AgentItem>[];
+      if (control.component == 'menu') {
+        final exact = matches.where((item) => item.label == name).toList();
+        if (exact.isNotEmpty) matches = exact;
+      }
+      if (matches.length > 1) {
+        _stepMessage =
+            '"$name" names ${matches.length} items in '
+            '${control.label ?? control.component} (${control.ref}). Use the '
+            'value of one: ${matches.take(_mostNamed).map((item) => item.value).join(', ')}.';
+        return null;
+      }
+      if (matches.isEmpty) continue;
+      // A value two items share names neither, so the label stays.
+      final value = matches.single.value;
+      if (data.where((item) => item.value == value).length > 1) continue;
+      values[name] = value;
+    }
+    // The component refuses some labels itself, like one that is also the name
+    // of an item it doesn't offer now.
+    if (values.isEmpty || control._refuses?.call(step) == true) return step;
+    return AgentStep(step.ref, step.action, [
+      for (final argument in step.arguments)
+        if (argument is String)
+          values[argument] ?? argument
+        else if (argument is Iterable)
+          [for (final value in argument) values[value] ?? value]
+        else
+          argument,
+    ]);
+  }
+
+  /// What names a control and the items a step on it names, which has to be
+  /// the same once a person approved the step.
+  ({Object control, String items, bool secret}) _target(
+    ObservedControl control,
+    AgentStep step,
+  ) => (
+    control: control._identity,
+    secret: control.secret,
+    items: _shown([
+      for (final item in _namedItems(control, step)) [item.value, item.label],
+    ]),
+  );
+
+  /// Why an approved step can't run any more, with its message, or null. The
+  /// page can change while [allow] waits on a person.
+  Future<AgentStatus?> _changedSince(
+    ObservedControl control,
+    AgentStep step,
+    ({Object control, String items, bool secret}) target,
+  ) async {
+    bool covered() => control._mounted && control._inert?.call() == true;
+    // The dialog that asked can take a moment to leave the page.
+    if (covered()) await _settle(_Look(null, null), covered);
+    final name = '${control.label ?? control.component} (${control.ref})';
+    if (!control._mounted || control.hidden) return AgentStatus.unavailable;
+    if (covered()) {
+      final over = _above();
+      _stepMessage =
+          '$name is behind '
+          '${over == null ? 'what is open' : '${over.label ?? over.component} (${over.ref}), which is open'}'
+          '. Finish that or close it first.';
+      return AgentStatus.covered;
+    }
+    if (control._identity != target.control) {
+      _stepMessage =
+          '$name changed while ${step.action} waited for an answer, so it '
+          "didn't run. Read the page again.";
+      // One that turned private shows no name, so it can't be told apart.
+      return control.secret && !target.secret
+          ? AgentStatus.refused
+          : AgentStatus.unavailable;
+    }
+    final now = _byValue(control, step);
+    if (now == null ||
+        !sameObservedValue(now.arguments, step.arguments) ||
+        _target(control, step).items != target.items) {
+      _stepMessage =
+          'The items of $name changed while ${step.action} waited for an '
+          "answer, so it didn't run. Read the page again.";
+      return AgentStatus.refused;
+    }
+    return null;
+  }
+
+  /// The most times one step asks, as its marks change while it waits.
+  static const _asks = 5;
+
+  /// Asks [allow] about a step until it approved all of the [marks] that the
+  /// step meets then. Returns why it can't run, or null once it may. [still]
+  /// says why it can't for another reason, after each answer.
+  FutureOr<AgentStatus?> _approve(
+    ObservedControl control,
+    AgentStep step,
+    List<String> Function() marks,
+    String what,
+    FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
+    _Approved approved, {
+    AgentStatus? Function()? still,
+  }) {
+    if (allow == null) {
+      return _ask(control, step, marks(), what, allow, approved);
+    }
+    return () async {
+      final target = _target(control, step);
+      for (var asks = 0; asks < _asks; asks++) {
+        final refused = await _ask(
+          control,
+          step,
+          marks(),
+          what,
+          allow,
+          approved,
+        );
+        final changed =
+            refused ??
+            await _changedSince(control, step, target) ??
+            still?.call();
+        if (changed != null) return changed;
+        // What was marked meanwhile wasn't approved.
+        if (approved.covers(step, marks())) return null;
+      }
+      _stepMessage =
+          'What ${step.action} on ${control.ref} needs approved keeps '
+          "changing, so it didn't run.";
+      return AgentStatus.refused;
+    }();
+  }
+
+  static List<String> _distinct(Iterable<String?> marks) =>
+      List.unmodifiable({...marks.nonNulls});
+
+  static String? _joined(Iterable<String> marks) =>
+      marks.isEmpty ? null : marks.join('; ');
 
   static String _duration(Duration timeout) => timeout.inMilliseconds < 1000
       ? '${timeout.inMilliseconds} ms'
@@ -2430,9 +2755,11 @@ class ObservationRegistry {
   }
 
   /// The items a component's data lists and its page shows, with the marks
-  /// and disabled state the page shows on them.
-  List<AgentItem> _markedItems(ObservedControl control) {
-    final byValue = <String, AgentItem>{};
+  /// and disabled state both give them.
+  List<({AgentItem item, Set<String> marks})> _markedItems(
+    ObservedControl control,
+  ) {
+    final byValue = <String, ({AgentItem item, Set<String> marks})>{};
     for (final item in [
       ...?control._items?.call(),
       ...?control._renderedItems?.call(),
@@ -2440,13 +2767,15 @@ class ObservationRegistry {
     ]) {
       final known = byValue[item.value];
       byValue[item.value] = known == null
-          ? item
-          : AgentItem(
-              item.value,
-              known.label.isNotEmpty ? known.label : item.label,
-              disabled: known.disabled || item.disabled,
-              confirm: item.confirm ?? known.confirm,
-              suggestion: known.suggestion || item.suggestion,
+          ? (item: item, marks: {?item.confirm})
+          : (
+              item: AgentItem(
+                item.value,
+                known.item.label.isNotEmpty ? known.item.label : item.label,
+                disabled: known.item.disabled || item.disabled,
+                suggestion: known.item.suggestion || item.suggestion,
+              ),
+              marks: {...known.marks, ?item.confirm},
             );
     }
     return [...byValue.values];
@@ -2513,9 +2842,9 @@ class ObservationRegistry {
       action = 'press';
       step = AgentStep(step.ref, action, step.arguments);
     }
-    final asked = <String>{};
+    final approved = _Approved();
     if (action == 'press' && control._currentButtons != null) {
-      return _press(control, step, allow, asked);
+      return _press(control, step, allow, approved);
     }
     if (!control._methods.containsKey(action)) {
       final buttons = control._currentButtons;
@@ -2630,6 +2959,11 @@ class ObservationRegistry {
       if (run == null) return AgentStatus.refused;
       step = run;
     }
+    // Who approves the step sees the value of each item it names, never a
+    // label that the control reads as another item later.
+    final named = _byValue(control, step);
+    if (named == null) return AgentStatus.refused;
+    step = named;
     // The items a step names, read from a list that renders them only while
     // it's open by opening it a moment, once `allow` lets the step.
     final state = control._read?.call() ?? const <String, Object?>{};
@@ -2638,11 +2972,11 @@ class ObservationRegistry {
         control._rendersItems ||
         (control._items?.call().isNotEmpty ?? false) ||
         state['open'] == false && control._methods.containsKey('setOpen');
-    final heldKey = action == 'setChecked' && !state.containsKey('value')
-        ? 'checked'
-        : action == 'setChecked'
-        ? 'checked'
-        : 'value';
+    final heldKey = switch (action) {
+      'setChecked' => 'checked',
+      'setSelected' => 'selected',
+      _ => 'value',
+    };
     if (listy &&
         action.startsWith('set') &&
         action.length > 3 &&
@@ -2663,19 +2997,37 @@ class ObservationRegistry {
         const {'setValue', 'select'}.contains(action) &&
         chosen.isNotEmpty &&
         (_looked.containsKey(control) || _wouldLook(control, unheld))) {
-      final (items, refused) = await _listItems(
-        control,
-        () => _ask(
+      final target = _target(control, step);
+      final known = _namedItems(control, step);
+      final (items, refused) = await _listItems(control, () async {
+        final refused = await _ask(
           control,
           step,
-          control.confirm,
+          control._marksFor(step),
           'make this change',
           allow,
-          asked,
-        ),
-        unheld,
-      );
+          approved,
+        );
+        return refused ??
+            (allow == null ? null : await _changedSince(control, step, target));
+      }, unheld);
       if (refused != null) return refused;
+      // The list can load for a while, so what was approved is checked again.
+      if (allow != null) {
+        final now = {
+          for (final (:item, marks: _) in _markedItems(control))
+            item.value: item.label,
+        };
+        if (control._identity != target.control ||
+            known.any(
+              (item) => (now[item.value] ?? item.label) != item.label,
+            )) {
+          _stepMessage =
+              '$name changed while ${step.action} read its list, so it '
+              "didn't run. Read the page again.";
+          return AgentStatus.refused;
+        }
+      }
       // A label names an item the page rendered, whose value the step takes.
       final looked = _looked[control];
       if (looked != null && looked.isNotEmpty) {
@@ -2704,7 +3056,7 @@ class ObservationRegistry {
       // A suggestion for an empty query that the open list didn't show has no
       // element to read its marks from, and a person can't choose it.
       if (looked != null && looked.isNotEmpty) {
-        final marked = _markedItems(control);
+        final marked = _markedItems(control).map((entry) => entry.item);
         for (final value in _chosenOf(step.arguments.first)) {
           final item = marked.where((item) => item.value == value).firstOrNull;
           if (item != null &&
@@ -2723,12 +3075,13 @@ class ObservationRegistry {
         !control.secret &&
         const {
           'setValue',
+          'setSelected',
           'setChecked',
           'setExpanded',
           'select',
           'choose',
         }.contains(action)) {
-      final marked = _markedItems(control);
+      final marked = [for (final entry in _markedItems(control)) entry.item];
       final warnings = <String>[];
       for (final target in requestedItems) {
         final exact = marked.where((item) => item.value == target).firstOrNull;
@@ -2773,6 +3126,7 @@ class ObservationRegistry {
           control.component == 'autocomplete' ||
           !const {
             'setValue',
+            'setSelected',
             'setChecked',
             'select',
             'open',
@@ -2782,8 +3136,10 @@ class ObservationRegistry {
         return null;
       }
       final now = control._read?.call() ?? const <String, Object?>{};
-      final holds = _chosenOf(now[heldKey]);
-      final marked = _markedItems(control);
+      final holds = _chosenOf(
+        now[heldKey] ?? control._readers?.call()[heldKey]?.call(),
+      );
+      final marked = [for (final entry in _markedItems(control)) entry.item];
       for (final value in _chosenOf(step.arguments.first)) {
         final item = marked.where((item) => item.value == value).firstOrNull;
         if (item != null && item.disabled && !holds.contains(value)) {
@@ -2799,28 +3155,27 @@ class ObservationRegistry {
     }
     // Replacing or clearing a value asks about the items it takes out too,
     // so dropping a marked choice needs a person just as adding it does.
-    final confirm = control.confirm ?? control._itemConfirm(step, held);
-    final asking = _ask(
+    final asking = _approve(
       control,
       step,
-      confirm,
+      () => control._marksFor(step),
       'make this change',
       allow,
-      asked,
+      approved,
+      still: () {
+        final live = _candidates(step.ref, step.action);
+        if (live.length > 1) return AgentStatus.ambiguous;
+        if (!identical(live.singleOrNull, control)) {
+          return AgentStatus.unavailable;
+        }
+        final message = blocked();
+        if (message == null) return null;
+        _stepMessage = message;
+        return AgentStatus.refused;
+      },
     );
     final refused = asking is Future<AgentStatus?> ? await asking : asking;
     if (refused != null) return refused;
-    if (allow != null) {
-      final live = _candidates(step.ref, step.action);
-      if (live.length > 1) return AgentStatus.ambiguous;
-      if (!identical(live.singleOrNull, control)) {
-        return AgentStatus.unavailable;
-      }
-      if (blocked() case final message?) {
-        _stepMessage = message;
-        return AgentStatus.refused;
-      }
-    }
     final method = control._mounted ? control._methods[step.action] : null;
     if (method == null) return AgentStatus.unavailable;
     if (before?.call(control) == false) return AgentStatus.refused;
@@ -2851,7 +3206,7 @@ class ObservationRegistry {
     final watch = ChangeWatch();
     final accepted = await withChangeSource(
       ChangeSource.agent,
-      () => watchChanges(watch, () => method(step.arguments)),
+      () => watchChanges(watch, () => _asStep(() => method(step.arguments))),
     );
     bool same() {
       final now = control._read?.call() ?? const <String, Object?>{};
@@ -2998,7 +3353,7 @@ class ObservationRegistry {
     ObservedControl control,
     AgentStep step,
     FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
-    Set<String> asked,
+    _Approved approved,
   ) async {
     final text = step.arguments.firstOrNull as String?;
     final methods = control._methods;
@@ -3055,36 +3410,27 @@ class ObservationRegistry {
 
     // A press with no text is on the component itself: its trigger opens it.
     if (text == null) {
-      if (methods['press'] case final press?) {
-        final asking = _ask(
+      final presses = methods.containsKey('press');
+      if (presses || setOpen != null && !isOpen()) {
+        final asking = _approve(
           control,
           step,
-          control.confirm,
+          () => control._marksFor(step),
           'make this change',
           allow,
-          asked,
+          approved,
         );
         final refused = asking is Future<AgentStatus?> ? await asking : asking;
         if (refused != null) return refused;
+        final method = control._methods[presses ? 'press' : 'setOpen'];
+        if (method == null) return AgentStatus.unavailable;
         final done = await withChangeSource(
           ChangeSource.agent,
-          () => press([]),
+          () => _asStep(() => method(presses ? [] : [true])),
         );
-        return done ? AgentStatus.completed : AgentStatus.refused;
-      }
-      if (setOpen != null && !isOpen()) {
-        final asking = _ask(
-          control,
-          step,
-          control.confirm,
-          'make this change',
-          allow,
-          asked,
-        );
-        final refused = asking is Future<AgentStatus?> ? await asking : asking;
-        if (refused != null) return refused;
-        await withChangeSource(ChangeSource.agent, () => setOpen([true]));
-        return isOpen() ? AgentStatus.completed : AgentStatus.refused;
+        return (presses ? done : isOpen())
+            ? AgentStatus.completed
+            : AgentStatus.refused;
       }
       _stepMessage =
           '${control.component} ${control.ref} has nothing to press now.';
@@ -3105,13 +3451,13 @@ class ObservationRegistry {
     }
 
     if (found.button == null && setOpen != null && !isOpen()) {
-      final asking = _ask(
+      final asking = _approve(
         control,
         step,
-        control.confirm,
+        () => control._marksFor(step),
         'press "$text"',
         allow,
-        asked,
+        approved,
       );
       final refused = asking is Future<AgentStatus?> ? await asking : asking;
       if (refused != null) return refused;
@@ -3143,32 +3489,45 @@ class ObservationRegistry {
       _stepMessage = '"${button.text}" in ${control.ref} is disabled now.';
       return AgentStatus.refused;
     }
-    final asking = _ask(
+    // Who approves the press sees the whole text of the button it presses.
+    step = AgentStep(step.ref, step.action, [button.text]);
+    var now = button;
+    final asking = _approve(
       control,
       step,
-      button.confirm ?? control.confirm,
+      () => _distinct([now.confirm, ...control._marksFor(step)]),
       'press "${button.text}"',
       allow,
-      asked,
+      approved,
+      // The button can turn disabled while the person decides, and another
+      // with its text can take its place.
+      still: () {
+        final same = [
+          for (final other in control._listedButtons ?? const <AgentButton>[])
+            if (other.text == button.text &&
+                (button.key == null || other.key == button.key))
+              other,
+        ];
+        if (same.length == 1 && !same.single.disabled) {
+          now = same.single;
+          return null;
+        }
+        _stepMessage = same.length > 1
+            ? '"${button.text}" names ${same.length} buttons in '
+                  '${control.ref} now.'
+            : '"${button.text}" in ${control.ref} is disabled now.';
+        return AgentStatus.refused;
+      },
     );
     final refused = asking is Future<AgentStatus?> ? await asking : asking;
     if (refused != null) {
       if (opened) await close();
       return refused;
     }
-    // The button can turn disabled while the person decides.
-    final now = control._listedButtons
-        ?.where((other) => other.text == button.text)
-        .firstOrNull;
-    if (now == null || now.disabled) {
-      if (opened) await close();
-      _stepMessage = '"${button.text}" in ${control.ref} is disabled now.';
-      return AgentStatus.refused;
-    }
     final pressed = 'Pressed "${now.text}"';
     await withChangeSource(
       ChangeSource.agent,
-      () async => await now.press?.call(),
+      () => _asStep(() => now.press?.call()),
     );
     await (settle ?? _turn)();
     final closed = control._read?.call()['open'] == false;
@@ -3252,6 +3611,20 @@ class _Place {
   String get label => place.label ?? holderLabel ?? holder.component;
 }
 
+/// What one step was approved for: its arguments, with what marked them.
+class _Approved {
+  final _marks = <String, Set<String>>{};
+  static String _key(AgentStep step) =>
+      ObservationRegistry._shown(step.arguments);
+
+  void add(AgentStep step, Iterable<String> marks) =>
+      (_marks[_key(step)] ??= {}).addAll(marks);
+
+  /// Whether [step] was approved with every one of [marks].
+  bool covers(AgentStep step, Iterable<String> marks) =>
+      _marks[_key(step)]?.containsAll(marks) == true;
+}
+
 /// A number as an agent writes it: 94107, not 94107.0.
 String _numberText(num value) =>
     value is double && value.isFinite && value == value.truncateToDouble()
@@ -3301,7 +3674,7 @@ class ObservedControl {
     this._restore,
     this.offLimits,
     this._hidden,
-    this.confirm,
+    this._confirm,
     this._read,
     this._actions,
     this._items,
@@ -3426,7 +3799,28 @@ class ObservedControl {
   bool get secret => _secret || _resolveSecret?.call() == true;
   final bool Function()? _hidden;
   bool get hidden => offLimits || _hidden?.call() == true;
-  final String? confirm;
+  final String? _confirm;
+  String? Function()? _surroundingConfirm, _resolveConfirm;
+  AgentStepConfirms? _stepConfirms;
+  AgentStepItems? _stepItems;
+  bool Function(AgentStep)? _refuses;
+
+  /// What a person must approve before any step on it: its own mark or the
+  /// one on the region around it, and what its group adds.
+  String? get confirm => ObservationRegistry._joined(
+    ObservationRegistry._distinct([ownConfirm, _resolveConfirm?.call()]),
+  );
+
+  /// Its own mark, or the one on the region around it, without its group's.
+  String? get ownConfirm => _confirm ?? _surroundingConfirm?.call();
+
+  /// What names the control for a person who approves a step on it. A renderer
+  /// can show another record in the same control.
+  Object get _identity {
+    final row = _resolveRowKey?.call();
+    return (label, this.row, row, _sections.join('\n'));
+  }
+
   final Map<String, Object?> Function()? _read;
   final Map<String, AgentMethod> Function()? _actions;
   final Iterable<AgentItem> Function()? _items;
@@ -3635,39 +4029,72 @@ class ObservedControl {
     return AgentStatus.refused;
   }
 
-  /// What a person must approve for a step, from the items it names, those
-  /// it takes out when it replaces or clears a value, or every item for a
-  /// step like `selectAll`, joined in their list's order.
-  String? _itemConfirm(AgentStep step, List<String> held) {
-    if (secret || _items == null && !_rendersItems) return null;
-    final items = _registry._markedItems(this);
+  /// The items a step takes out when it replaces or clears what the
+  /// component holds.
+  List<String> _heldBy(AgentStep step) {
     final action = step.action;
-    final Set<String> named;
-    if (action.endsWith('All')) {
-      named = {for (final item in items) item.value};
-    } else {
+    final sets = action.startsWith('set') && action.length > 3;
+    if (!sets && !action.startsWith('clear')) {
+      // Another choice of a single one takes the last one's place.
+      if (action != 'toggle' && action != 'open') return const [];
       final multiple =
           _read?.call()['multiple'] ?? _readers?.call()['multiple']?.call();
-      final lets = action == 'toggle' && multiple == false;
-      named = {
-        for (final argument in step.arguments)
-          ...ObservationRegistry._chosenOf(argument),
-        if (action == 'setValue' || action.startsWith('clear') || lets) ...held,
-      };
+      if (multiple != false) return const [];
     }
-    if (named.isEmpty) return null;
-    final confirms = <String>[];
-    for (final item in items) {
-      final hit =
-          named.contains(item.value) ||
-          named.any(
-            (name) => _foldAgentText(name) == _foldAgentText(item.label),
-          );
-      if (hit && item.confirm != null && !confirms.contains(item.confirm)) {
-        confirms.add(item.confirm!);
-      }
+    // A command's value is only its highlight, and a tree's checks say which
+    // rows they change in its step items.
+    if (component == 'command' ||
+        component == 'tree' && action == 'setChecked') {
+      return const [];
     }
-    return confirms.isEmpty ? null : confirms.join('; ');
+    final key = sets ? action[3].toLowerCase() + action.substring(4) : 'value';
+    final state = _read?.call() ?? const {};
+    return ObservationRegistry._chosenOf(
+      state.containsKey(key) ? state[key] : _readers?.call()[key]?.call(),
+    );
+  }
+
+  /// What a person must approve for [step]: the control's own marks, those of
+  /// the items it names or takes out, or of every item for a step like
+  /// `selectAll`, in their list's order, and those of what else it changes.
+  List<String> _marksFor(AgentStep step) => ObservationRegistry._distinct([
+    ownConfirm,
+    _resolveConfirm?.call(),
+    ..._itemConfirms(step),
+    ...?_stepConfirms?.call(step),
+  ]);
+
+  Iterable<String> _itemConfirms(AgentStep step) {
+    final action = step.action;
+    if (_items == null && !_rendersItems ||
+        // Text a person types isn't an item, even when it reads like one.
+        const {'setQuery', 'search', 'insert', 'setOpen'}.contains(action)) {
+      return const [];
+    }
+    final items = _registry._markedItems(this);
+    if (secret) {
+      // Which of its items a private group holds is never said, so replacing
+      // its value asks about every marked one.
+      return action == 'setValue'
+          ? items.expand((entry) => entry.marks)
+          : const [];
+    }
+    if (action.endsWith('All')) return items.expand((entry) => entry.marks);
+    final named = {
+      for (final argument in step.arguments)
+        ...ObservationRegistry._chosenOf(argument),
+      ..._heldBy(step),
+      ...?_stepItems?.call(step),
+    };
+    if (named.isEmpty) return const [];
+    final folded = named.map(_foldAgentText).toSet();
+    return [
+      for (final (:item, :marks) in items)
+        if (named.contains(item.value) ||
+            item.label.isNotEmpty &&
+                folded.contains(_foldAgentText(item.label)))
+          ...marks,
+    ];
   }
 
   /// Says why a step its component refused failed, when the step named an
@@ -3719,6 +4146,7 @@ class ObservedControl {
         : '${choices.take(20).map((item) => item.label).join(', ')}'
               '${choices.length > 20 ? ', …' : ''}';
     if (step.action == 'setValue' ||
+        step.action == 'setSelected' ||
         step.action == 'select' ||
         step.action == 'setChecked' ||
         step.action == 'setExpanded') {
@@ -3864,7 +4292,10 @@ class SdkHistory with ControllerNotifications {
 
   /// Asks before each restore that [undoSourceAsync] and [seekAsync] make,
   /// like an agent's `allow` asks before its step. A person can keep working
-  /// while it decides, and a restore their edit overtook fails.
+  /// while it decides, and a restore their edit overtook fails. An agent's
+  /// steps wait until it's done, so an agent can't answer it. A question that
+  /// nobody answers in the registry's `confirmationTimeout` counts as a no,
+  /// and ends the undo or seek.
   final FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow;
   final _entries = <ObservedChange>[];
   late final void Function() _stop;
@@ -3978,8 +4409,9 @@ class SdkHistory with ControllerNotifications {
     return List.unmodifiable(failed);
   }
 
-  /// Whether [allow] lets the restore of [change] to [value].
-  Future<bool> _allowed(ObservedChange change, Object? value) async {
+  /// Whether [allow] lets the restore of [change] to [value], or null when
+  /// nobody answered in time.
+  Future<bool?> _allowed(ObservedChange change, Object? value) async {
     final ask = allow;
     if (ask == null) return true;
     final control = registry.lookup(change.ref);
@@ -3990,14 +4422,34 @@ class SdkHistory with ControllerNotifications {
       'set${key[0].toUpperCase()}${key.substring(1)}',
       [value],
     );
-    return await ask(control._snapshot(), step) && !_disposed;
+    final approved = _Approved(), target = registry._target(control, step);
+    final marks = control._marksFor(step);
+    final snapshot = control._snapshot()._withConfirm(
+      ObservationRegistry._joined(marks),
+    );
+    final decision = registry._asking(() => ask(snapshot, step));
+    final timeout = registry.confirmationTimeout;
+    final allowed = decision is Future<bool> && timeout != null
+        ? await decision
+              .then<bool?>((yes) => yes)
+              .timeout(timeout, onTimeout: () => null)
+        : await decision;
+    if (allowed != true || _disposed) return allowed == null ? null : false;
+    approved.add(step, marks);
+    return identical(registry.lookup(change.ref), control) &&
+        registry._target(control, step) == target &&
+        approved.covers(step, control._marksFor(step));
   }
 
   /// [undoSource] that asks [allow] first, and returns the entries it
   /// couldn't restore. A person's edit to the same control while it asks
   /// wins, and its undo of that control fails; one to another control stays.
-  Future<List<ObservedChange>> undoSourceAsync(ChangeSource source) async {
-    if (allow == null) return undoSource(source);
+  Future<List<ObservedChange>> undoSourceAsync(ChangeSource source) =>
+      allow == null
+      ? Future.sync(() => undoSource(source))
+      : registry._inTurn(() => _undoSourceAsync(source));
+
+  Future<List<ObservedChange>> _undoSourceAsync(ChangeSource source) async {
     final keys = <(String, String), ObservedChange>{};
     for (var i = _position - 1; i >= 0; i--) {
       final event = _entries[i];
@@ -4011,13 +4463,15 @@ class SdkHistory with ControllerNotifications {
     final failed = <ObservedChange>[];
     final upTo = _position;
     final caller = currentChangeSource;
-    var restored = false;
+    var restored = false, answered = true;
     _asking = true;
     try {
       for (final change in keys.values) {
         final expected = _valueAt(change, _position);
         final next = _valueAt(change, _position, omit: source);
-        if (!await _allowed(change, next) ||
+        final allowed = answered ? await _allowed(change, next) : false;
+        answered = answered && allowed != null;
+        if (allowed != true ||
             !_restore(change, expected, next, source: caller)) {
           failed.add(change);
           continue;
@@ -4054,6 +4508,12 @@ class SdkHistory with ControllerNotifications {
       final at = _position;
       return [_entries[target < from ? at - 1 : at]];
     }
+    return registry._inTurn(() => _seekAsync(target));
+  }
+
+  Future<List<ObservedChange>> _seekAsync(int target) async {
+    // Steps that ran while it waited for its turn can shorten the history.
+    if (target > _entries.length) return const [];
     if (_disposed || _restoring != null || _asking) return const [];
     final caller = currentChangeSource;
     _asking = true;
@@ -4069,7 +4529,7 @@ class SdkHistory with ControllerNotifications {
           notifyListeners();
           continue;
         }
-        if (!await _allowed(change, value) ||
+        if (await _allowed(change, value) != true ||
             !_restore(change, expected, value, source: caller)) {
           return [change];
         }
@@ -4172,6 +4632,14 @@ class ButtonObservationBinding with ObservationPlacement {
 typedef AgentRefusalReason =
     String? Function(AgentStep step, String name, bool secret);
 
+/// What a person must approve for what else a step changes, like the member of
+/// a group that it takes the place of.
+typedef AgentStepConfirms = Iterable<String?> Function(AgentStep step);
+
+/// The items a step changes beside those it names, by value, like a tree's
+/// rows that check with their parent.
+typedef AgentStepItems = Iterable<String> Function(AgentStep step);
+
 /// Exposes the mounted renderer's value through its ordinary controller.
 /// List-valued getters may allocate a fresh immutable copy on every read.
 
@@ -4202,6 +4670,8 @@ class ValueObservationBinding<T> with ObservationPlacement {
   late bool Function() _locked;
   bool Function()? _resolveSecret, _canReplaceSecretSelection;
   AgentRefusalReason? _explainRefusal;
+  AgentStepConfirms? _stepConfirms;
+  AgentStepItems? _stepItems;
   late T _previous;
 
   void bind(
@@ -4231,7 +4701,11 @@ class ValueObservationBinding<T> with ObservationPlacement {
     /// [extraActions] names, like a cropper's `zoom`.
     Map<String, Object? Function()> Function()? reads,
     AgentRefusalReason? explainRefusal,
+    AgentStepConfirms? stepConfirms,
+    AgentStepItems? stepItems,
   }) {
+    _stepConfirms = stepConfirms;
+    _stepItems = stepItems;
     _explainRefusal = explainRefusal;
     _renderedItems = renderedItems;
     _reads = reads;
@@ -4332,6 +4806,17 @@ class ValueObservationBinding<T> with ObservationPlacement {
           : () => _canReplaceSecretSelection?.call() == true,
       explainRefusal: (step, name, secret) =>
           _explainRefusal?.call(step, name, secret),
+      stepConfirms: (step) => _stepConfirms?.call(step) ?? const [],
+      stepItems: (step) => _stepItems?.call(step) ?? const [],
+      refuses: (step) {
+        if (step.action != action || step.arguments.length != 1) return false;
+        try {
+          _normalizeValue?.call(step.arguments.single);
+          return false;
+        } on FormatException {
+          return true;
+        }
+      },
       read: () => {key: _read()},
       reads: () => _reads?.call() ?? const {},
       items: () => _items?.call() ?? const [],
@@ -4405,9 +4890,17 @@ class AppliedStageChange {
 }
 
 class StagedChanges {
-  StagedChanges._(Iterable<AppliedStageChange> applied, this._restore)
-    : applied = List.unmodifiable(applied);
+  StagedChanges._(
+    this._registry,
+    Iterable<AppliedStageChange> applied,
+    this._restore,
+  ) : applied = List.unmodifiable(applied),
+      _from = Zone.current[_registry];
 
+  final ObservationRegistry _registry;
+
+  /// The turn of the `allow` callback that staged this, if one did.
+  final Object? _from;
   final List<AppliedStageChange> applied;
   final Future<bool> Function(AppliedStageChange) _restore;
   bool _reverted = false;
@@ -4417,22 +4910,26 @@ class StagedChanges {
   Future<List<AppliedStageChange>> revert() async {
     if (_reverted) return const [];
     _reverted = true;
-    final failed = <AppliedStageChange>[];
-    for (final change in applied.reversed) {
-      if (!await _restore(change)) failed.add(change);
-    }
-    return List.unmodifiable(failed);
+    return _registry._inTurn(() async {
+      final failed = <AppliedStageChange>[];
+      for (final change in applied.reversed) {
+        if (!await _restore(change)) failed.add(change);
+      }
+      return List.unmodifiable(failed);
+    }, from: _from);
   }
 }
 
 String _setter(String key) => 'set${key[0].toUpperCase()}${key.substring(1)}';
 
 /// Previews values using the same actions and confirmation as a normal edit.
+/// Like [ObservationRegistry.act], it waits for its turn. Called from an
+/// `allow` callback, like to preview what a person decides on, it runs at once.
 Future<StagedChanges> stageChanges(
   ObservationRegistry registry,
   Iterable<StagedChange> changes, {
   FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
-}) async {
+}) => registry._inTurn(() async {
   final applied = <AppliedStageChange>[];
   for (final change in changes) {
     final key = change.key;
@@ -4459,7 +4956,7 @@ Future<StagedChanges> stageChanges(
     if (state == null || !state.containsKey(key)) continue;
     applied.add(AppliedStageChange._(control.ref, key, previous, state[key]));
   }
-  return StagedChanges._(applied, (change) async {
+  return StagedChanges._(registry, applied, (change) async {
     final key = change.key;
     return await registry._perform(
           AgentStep(change.ref, _setter(key), [change.previous]),
@@ -4474,4 +4971,4 @@ Future<StagedChanges> stageChanges(
         ) ==
         AgentStatus.completed;
   });
-}
+});

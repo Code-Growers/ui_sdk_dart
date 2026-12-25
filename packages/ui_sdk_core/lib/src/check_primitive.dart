@@ -314,6 +314,15 @@ class CheckApi<T> {
   /// Whether this checkbox checks or unchecks its whole group.
   bool get isGroupParent => _parent;
 
+  /// What the marks on the other checkboxes ask for a [step] on this one.
+  Iterable<String?> _stepConfirms(AgentStep step) {
+    final group = _group;
+    if (group == null || step.action != 'setChecked') return const [];
+    return _parent
+        ? group._confirmsOfAll(step.arguments.firstOrNull != false)
+        : group._confirmsOf(_groupValue);
+  }
+
   CheckState _grouped(CheckboxGroupApi group, {bool latest = false}) {
     final values = latest ? group.controller.latestValue : group.value;
     return _parent
@@ -469,6 +478,8 @@ final checkboxPrimitive =
       CheckboxParts
     >(
       name: 'checkbox',
+      agentConfirm: (api) => api._group?._context.observationConfirm,
+      agentStepConfirms: (api, step) => api._stepConfirms(step),
       schema: primitiveSchemas['checkbox']!,
       initial: (options) => _observed(switch (options.group) {
         final group? when options.parent => group.parentState,

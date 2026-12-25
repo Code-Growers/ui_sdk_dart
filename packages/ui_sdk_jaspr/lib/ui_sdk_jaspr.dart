@@ -39,6 +39,8 @@ import 'src/input_event.dart' show isKeyEvent;
 import 'src/disclosure_panel.dart';
 import 'src/dom_observation.dart'
     show
+        agentChoiceConfirm,
+        agentConfirm,
         disabledObservationChoice,
         nativeAccessibleName,
         nativeObservationSections,
@@ -235,6 +237,7 @@ class _TabsState extends State<SdkTabs> {
     }
     final list = tabList.currentNode;
     if (list == null) return;
+    final region = agentConfirm(list);
     final values = {for (final value in tabs.values) id('tab', value): value};
     final nodes = list.querySelectorAll('[role=tab]');
     for (var i = 0; i < nodes.length; i++) {
@@ -251,6 +254,7 @@ class _TabsState extends State<SdkTabs> {
         name.isEmpty ? value : name,
         disabled:
             tabs.disabled.contains(value) || disabledObservationChoice(node),
+        confirm: agentChoiceConfirm(node, region),
       );
     }
   }

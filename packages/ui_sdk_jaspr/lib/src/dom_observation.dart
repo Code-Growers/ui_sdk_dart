@@ -112,7 +112,6 @@ typedef _NativeMetadata = ({
   String name,
   bool secret,
   bool offLimits,
-  String? confirm,
 });
 
 class _NativeControl {
@@ -138,7 +137,9 @@ class _NativeControl {
       resolvePlaceholder: metadata.kind == _NativeKind.text
           ? () => node.getAttribute('placeholder')
           : null,
-      confirm: metadata.confirm,
+      // A mark can come and go on any element around it.
+      resolveConfirm: () => agentConfirm(node),
+      stepConfirms: (_) => replacedConfirms(),
       read: () => {
         if (metadata.kind != _NativeKind.button)
           key: sensitiveObservationInput(node) ? '[redacted]' : read(),
@@ -196,10 +197,6 @@ class _NativeControl {
       name: name,
       secret: sensitiveObservationInput(node),
       offLimits: composedClosest(node, '[data-agent-hidden]') != null,
-      confirm: composedClosest(
-        node,
-        '[data-agent-confirm]',
-      )?.getAttribute('data-agent-confirm'),
     );
   }
 
@@ -239,13 +236,49 @@ class _NativeControl {
     }
   }
 
-  Iterable<AgentItem> options() => selectOptions.map(
-    (option) => AgentItem(
-      option.value,
-      option.label,
-      disabled: option.matches(':disabled'),
-    ),
-  );
+  static bool isPrivate(web.HTMLOptionElement option) =>
+      option.closest('[data-agent-hidden], [data-agent-secret]') != null;
+
+  /// The options an agent can read and pick.
+  Iterable<web.HTMLOptionElement> get shownOptions =>
+      selectOptions.where((option) => !isPrivate(option));
+
+  Iterable<AgentItem> options() {
+    final region = agentConfirm(node);
+    return shownOptions.map(
+      (option) => AgentItem(
+        option.value,
+        option.label,
+        disabled: option.matches(':disabled'),
+        confirm: agentChoiceConfirm(option, region),
+      ),
+    );
+  }
+
+  /// The marks on what a choice here takes out beside the options it lists:
+  /// the other radio of its group, or a private option.
+  Iterable<String?> replacedConfirms() sync* {
+    if (metadata.kind == _NativeKind.select && !select.multiple) {
+      for (final option in selectOptions) {
+        if (option.selected && isPrivate(option)) yield agentConfirm(option);
+      }
+    }
+    if (metadata.kind != _NativeKind.radio) return;
+    final radio = node as web.HTMLInputElement;
+    if (radio.checked || radio.name.isEmpty) return;
+    final tree = radio.getRootNode();
+    final radios = tree.isA<web.ShadowRoot>()
+        ? (tree as web.ShadowRoot).querySelectorAll('input[type=radio]')
+        : web.document.querySelectorAll('input[type=radio]');
+    for (var index = 0; index < radios.length; index++) {
+      final other = radios.item(index) as web.HTMLInputElement;
+      if (other.checked &&
+          other.name == radio.name &&
+          other.form == radio.form) {
+        yield agentConfirm(other);
+      }
+    }
+  }
 
   Object? read() => switch (metadata.kind) {
     _NativeKind.button => null,
@@ -258,8 +291,10 @@ class _NativeControl {
     _NativeKind.select =>
       select.multiple
           ? List<String>.unmodifiable(
-              selectOptions.where((o) => o.selected).map((o) => o.value),
+              shownOptions.where((o) => o.selected).map((o) => o.value),
             )
+          : selectOptions.any((o) => o.selected && isPrivate(o))
+          ? '[redacted]'
           : select.value,
   };
 
@@ -308,22 +343,23 @@ class _NativeControl {
             return false;
           }
         case _NativeKind.select:
-          final active = selectOptions
-              .where((option) => !option.matches(':disabled'))
-              .map((o) => o.value)
-              .toSet();
+          final active = {
+            for (final option in shownOptions)
+              if (!option.matches(':disabled')) option.value: option,
+          };
           if (select.multiple) {
             if (value is! List ||
-                !value.every(active.contains) ||
+                !value.every(active.containsKey) ||
                 value.toSet().length != value.length) {
               return false;
             }
-            for (final option in selectOptions) {
+            for (final option in shownOptions) {
               option.selected = value.contains(option.value);
             }
           } else {
-            if (value is! String || !active.contains(value)) return false;
-            select.value = value;
+            final option = active[value];
+            if (option == null) return false;
+            option.selected = true;
           }
         case _NativeKind.button:
           return false;

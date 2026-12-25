@@ -362,6 +362,7 @@ class _TreeState extends State<SdkTree> {
         ),
         disabledByAncestor: fieldsetDisabled,
       ),
+      stepItems: controller.observationChanges,
       key: 'selected',
       action: 'setSelected',
       read: () => controller.selected,

@@ -26,11 +26,20 @@ enum ToastDismissReason {
 }
 
 class ToastAction {
-  const ToastAction(this.label, {this.run, this.dismiss = true, this.href});
+  const ToastAction(
+    this.label, {
+    this.run,
+    this.dismiss = true,
+    this.href,
+    this.confirm,
+  });
   final String label;
   final FutureOr<void> Function()? run;
   final bool dismiss;
   final String? href;
+
+  /// What a person must approve before an agent presses this button, like "Restores the old version".
+  final String? confirm;
 }
 
 class ToastEntry {

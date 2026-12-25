@@ -31,12 +31,21 @@ class MenuEntry {
     this.group,
     this.shortcut,
     this.children = const [],
+    this.confirm,
   }) : closeOnSelect =
            closeOnSelect ??
            (kind != MenuEntryKind.checkbox && kind != MenuEntryKind.radio);
   final String id, label;
   final MenuEntryKind kind;
-  final bool disabled, closeOnSelect, initialChecked, destructive;
+  final bool disabled, closeOnSelect, initialChecked;
+
+  /// Only how the item looks. An agent can press a destructive item without
+  /// asking, unless it has a [confirm] too.
+  final bool destructive;
+
+  /// What a person must approve before an agent presses this item, like "Deletes the project".
+  /// On a submenu or group it covers the items inside too.
+  final String? confirm;
   final FutureOr<void> Function(ActionSelection<MenuReason>)? onSelect;
   final bool? checked;
   final void Function(ValueChange<bool, MenuReason>)? onCheckedChange;
@@ -52,6 +61,7 @@ class MenuRadioGroup extends MenuEntry {
     super.id,
     super.label, {
     required super.children,
+    super.confirm,
     this.initialValue,
     this.value,
     this.controlled = false,
@@ -543,6 +553,28 @@ class SdkMenuController with ControllerNotifications {
   List<MenuEntry> entriesAt(int depth) =>
       depth == 0 ? entries : _byId[_path[depth - 1]]!.children;
 
+  /// What a person must approve before an agent presses the entry [id]: its
+  /// own mark, those of the submenus and groups it is in, and that of the
+  /// checked radio item it takes the place of.
+  String? agentConfirm(String id) {
+    Set<String>? marks(List<MenuEntry> level) {
+      for (final entry in level) {
+        final inner = entry.id == id ? const <String>{} : marks(entry.children);
+        if (inner != null) return {?entry.confirm, ...inner};
+      }
+      return null;
+    }
+
+    final group = _radioGroups[id];
+    final found = {
+      ...?marks(entries),
+      if (group != null)
+        for (final entry in _byId.values)
+          if (_radioGroups[entry.id] == group && checked(entry)) ?entry.confirm,
+    };
+    return found.isEmpty ? null : found.join('; ');
+  }
+
   List<MenuEntry> _rows(List<MenuEntry> level) {
     if (!level.any((entry) => entry.kind == MenuEntryKind.group)) return level;
     return [
@@ -948,8 +980,12 @@ class SdkMenuController with ControllerNotifications {
       items: () => items
           .where((entry) => entry.kind != MenuEntryKind.separator)
           .map(
-            (entry) =>
-                AgentItem(entry.id, entry.label, disabled: entry.disabled),
+            (entry) => AgentItem(
+              entry.id,
+              entry.label,
+              disabled: entry.disabled,
+              confirm: agentConfirm(entry.id),
+            ),
           ),
       extraActions: () => {
         'press': (args) {

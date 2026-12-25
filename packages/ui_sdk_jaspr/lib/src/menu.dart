@@ -1015,7 +1015,11 @@ class _Menu extends State<SdkMenu> {
     c.bindObservation(
       observation,
       component.observe
-          ? SdkObservationScope.of(context, placement: observation)
+          ? SdkObservationScope.of(
+              context,
+              placement: observation,
+              attributes: component.triggerAttributes,
+            )
           : null,
       label: component.label,
       resolveRow: () {

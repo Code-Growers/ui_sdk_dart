@@ -1,6 +1,6 @@
 import 'accordion_observation.dart';
 import 'observation_names.dart'
-    show observationRootName, nativeObservationSections;
+    show agentConfirm, observationRootName, nativeObservationSections;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -226,6 +226,7 @@ class _AccordionState extends State<SdkAccordion>
               component.triggerDisabled?.call(entry.$1) == true,
         ),
       ),
+      region: agentConfirm(node.currentNode),
     );
   }
 

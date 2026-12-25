@@ -1,5 +1,7 @@
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+import 'observation_names.dart'
+    show agentChoiceConfirm, agentConfirm, visibleObservationChoice;
 import 'primitive.dart'
     show PrimitiveScopeLookup, SdkObservationScope, enclosingParts;
 import 'fieldset_state.dart';
@@ -70,18 +72,22 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
       buttons: () {
         final element = root.currentNode;
         if (element == null) return const [];
+        final region = agentConfirm(element);
         final found = element.querySelectorAll(
           '[data-slot=toolbar-button], [data-slot=toolbar-link]',
         );
         return [
           for (var index = 0; index < found.length; index++)
-            if ((found.item(index) as web.HTMLElement?) case final button?)
+            if (found.item(index) as web.HTMLElement case final button
+                when visibleObservationChoice(button))
               AgentButton(
                 button.textContent?.trim().isNotEmpty == true
                     ? button.textContent!.trim()
                     : button.getAttribute('aria-label') ?? '',
                 press: () => button.click(),
                 disabled: button.getAttribute('aria-disabled') == 'true',
+                confirm: agentChoiceConfirm(button, region),
+                key: button,
               ),
         ];
       },

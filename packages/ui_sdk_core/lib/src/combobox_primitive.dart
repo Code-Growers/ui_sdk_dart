@@ -916,6 +916,7 @@ final comboboxPrimitive =
       restore: (api, value) => api.setValue(value),
       agentActions: (_, api) => api._agentActions(),
       agentItems: (_, api) => api._controller.agentItems,
+      agentStepConfirms: (api, step) => api.controller.agentConfirms(step),
       // Whether its list is open, which an agent opens to read its options.
       agentState: (_, api) => {'open': api.controller.isOpen},
       bindings: (api) => {

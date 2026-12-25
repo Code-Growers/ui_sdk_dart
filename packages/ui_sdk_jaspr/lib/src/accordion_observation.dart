@@ -5,8 +5,9 @@ import 'observation_names.dart';
 
 Iterable<AgentItem> observedAccordionTriggers(
   AccordionController controller,
-  Iterable<({String key, web.HTMLElement el, bool disabled})> triggers,
-) sync* {
+  Iterable<({String key, web.HTMLElement el, bool disabled})> triggers, {
+  String? region,
+}) sync* {
   final available = controller.items.toSet();
   for (final trigger in triggers) {
     final key = trigger.key, el = trigger.el;
@@ -22,6 +23,7 @@ Iterable<AgentItem> observedAccordionTriggers(
           el.hasAttribute('data-disabled') ||
           el.matches(':disabled') ||
           controller.canToggle(key) && disabledObservationChoice(el),
+      confirm: agentChoiceConfirm(el, region),
     );
   }
 }

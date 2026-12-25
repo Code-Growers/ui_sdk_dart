@@ -1,3 +1,13 @@
+## 0.1.0-dev.18
+
+- `data-agent-confirm` counts around every component, on its outermost element and in the attributes it takes, like `SdkMenu.triggerAttributes`, for every step on it. It's read for each step, so a mark can come and go. Steps on anything unmarked run without asking, as before.
+- `data-agent-confirm` on a single listbox option, tree row, radio, tab, accordion section, navigation menu item or toolbar button counts for the steps that pick it.
+- `SdkDomObservation` reads the marks of single `<option>`s, leaves hidden and secret ones out, and asks for the mark of the radio that a new choice takes out.
+- Agents only see and press the toolbar buttons a person can see.
+- Content of an `SdkPortal` keeps the `data-agent-confirm` around the place the portal is declared in.
+- `confirm` in the data of select, combobox, listbox, menu, command, tree and trigger menu items, and on a `ToastAction`, asks a person before an agent picks or presses them.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.17.
+
 ## 0.1.0-dev.17
 
 - Links in tabs, pagination, menu triggers, navigation menus, hover cards, popover triggers, toasts and toolbars refuse `javascript`, `data` and `vbscript` addresses. Every other address works as before.

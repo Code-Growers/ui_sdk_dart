@@ -22,6 +22,7 @@ class CommandItem {
     this.shortcut,
     this.group,
     this.onSelect,
+    this.confirm,
   });
   final String value, label;
   final List<String> keywords;
@@ -29,6 +30,9 @@ class CommandItem {
   final List<CommandItem>? children;
   final String? shortcut, group;
   final FutureOr<void> Function(ActionSelection<CommandReason>)? onSelect;
+
+  /// What a person must approve before an agent runs this command or opens its page, like "Deletes the project".
+  final String? confirm;
 }
 
 enum CommandFilter { fuzzy, contains, startsWith, none }
@@ -506,7 +510,12 @@ class CommandController with ControllerNotifications, HiddenOptions {
     required String label,
   }) {
     Iterable<AgentItem> choices() => results.map(
-      (item) => AgentItem(item.value, item.label, disabled: item.disabled),
+      (item) => AgentItem(
+        item.value,
+        item.label,
+        disabled: item.disabled,
+        confirm: item.confirm,
+      ),
     );
     binding.bind(
       registry,
@@ -529,6 +538,9 @@ class CommandController with ControllerNotifications, HiddenOptions {
       write: highlight,
       label: label,
       locked: () => false,
+      stepConfirms: (step) => step.action == 'setPages'
+          ? _pageConfirms(agentStringList(step.arguments.firstOrNull))
+          : const [],
       extraActions: () => {
         'run': (args) {
           final value = args.single;
@@ -553,6 +565,17 @@ class CommandController with ControllerNotifications, HiddenOptions {
         },
       },
     );
+  }
+
+  /// What a person must approve for each page on [path].
+  Iterable<String?> _pageConfirms(List<String>? path) sync* {
+    var level = items;
+    for (final key in path ?? const <String>[]) {
+      final item = level.where((item) => item.value == key).firstOrNull;
+      if (item == null) return;
+      yield item.confirm;
+      level = item.children ?? const [];
+    }
   }
 
   bool back({CommandReason reason = CommandReason.back}) {

@@ -21,11 +21,15 @@ class SelectOption {
     this.disabled = false,
     this.group,
     this.keywords = const [],
+    this.confirm,
   });
   final String value, label;
   final String? group;
   final List<String> keywords;
   final bool disabled;
+
+  /// What a person must approve before an agent chooses or drops this option, like "Gives full access".
+  final String? confirm;
 
   /// Copies an option collection and checks that every value is nonempty and unique.
   static List<SelectOption> validatedList(Iterable<SelectOption> items) {
@@ -37,7 +41,8 @@ class SelectOption {
     return list;
   }
 
-  AgentItem get agentItem => AgentItem(value, label, disabled: disabled);
+  AgentItem get agentItem =>
+      AgentItem(value, label, disabled: disabled, confirm: confirm);
 }
 
 /// Projects domain objects to stable form values while preserving the original
@@ -50,6 +55,7 @@ class SelectCollection<T> {
     bool Function(T)? isDisabled,
     String? Function(T)? itemToGroup,
     List<String> Function(T)? itemToKeywords,
+    String? Function(T)? itemToConfirm,
   }) {
     final values = <String, T>{}, options = <SelectOption>[];
     for (final item in items) {
@@ -69,6 +75,7 @@ class SelectCollection<T> {
           disabled: isDisabled?.call(item) ?? false,
           group: itemToGroup?.call(item),
           keywords: itemToKeywords?.call(item) ?? const [],
+          confirm: itemToConfirm?.call(item),
         ),
       );
     }
@@ -590,7 +597,7 @@ class SelectController with ControllerNotifications, HiddenOptions {
       if (actual.containsKey(key)) continue;
       final label = mapper(key);
       if (label == _byValue[key]?.label) continue;
-      _byValue[key] = SelectOption(key, label);
+      _byValue[key] = SelectOption(key, label, confirm: _byValue[key]?.confirm);
       changed = true;
     }
     if (changed) notifyListeners();

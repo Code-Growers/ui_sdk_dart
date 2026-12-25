@@ -363,7 +363,38 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     });
   }
 
+  /// Adds the `data-agent-confirm` on each rendered item to the items an agent
+  /// reads. One without its own part is found by its element [id].
+  void _bindItemMarks(String slot, [String Function(String value)? id]) {
+    instance.renderedItemMarks = () {
+      final region = instance.surroundingConfirm?.call();
+      final found = {
+        for (final part in elements(instance.context, slot)) part.key: part.el,
+      };
+      return [
+        for (final item in instance.definition.agentItems!(
+          instance.context.options,
+          instance.api,
+        ))
+          if (found[item.value] ??
+                  (id == null
+                      ? null
+                      : web.document.getElementById(id(item.value)))
+              case final el?)
+            AgentItem(
+              item.value,
+              item.label,
+              disabled: item.disabled,
+              confirm: agentChoiceConfirm(el, region) ?? item.confirm,
+            )
+          else
+            item,
+      ];
+    };
+  }
+
   void _bindListbox(ListboxApi api) {
+    _bindItemMarks('item');
     final owner = instance.context;
     api.bindOrder(() => [for (final part in elements(owner, 'item')) part.key]);
     api.bindHidden(
@@ -1412,6 +1443,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
   }
 
   void _bindTabs(TabsApi api) {
+    _bindItemMarks('tab');
     final owner = instance.context;
     web.HTMLElement? tab(String value) => elements(
       owner,
@@ -1507,6 +1539,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
   void _bindRadioGroup(RadioGroupApi api) {
     final owner = instance.context;
     final items = api.itemSlot;
+    _bindItemMarks(items);
     web.HTMLElement? radio(String value) => elements(
       owner,
       items,
@@ -1676,6 +1709,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
           disabled: part.props['disabled'] == true || api.disabled,
         ),
       ),
+      region: instance.surroundingConfirm?.call(),
     );
     var order = <String>[];
     var notifyPending = false;

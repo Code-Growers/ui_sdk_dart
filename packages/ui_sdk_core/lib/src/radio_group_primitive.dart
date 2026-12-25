@@ -157,6 +157,10 @@ class RadioGroupApi {
   late RadioController<String> _controller;
   RadioController<String> get controller => _controller;
   final _items = <String, bool>{};
+
+  /// What a person must approve before an agent selects a radio, from its
+  /// `confirm` property.
+  final _confirms = <String, String>{};
   Iterable<String> Function()? _order;
   void Function(String value)? _focus;
   void Function(String value)? _pressed;
@@ -379,11 +383,15 @@ class RadioGroupApi {
       throw ArgumentError('Radio values must be unique: $key.');
     }
     _items[key] = props['disabled'] == true;
+    if (props['confirm'] case final String confirm) _confirms[key] = confirm;
     _itemsChanged();
     return (
       update: (next) {
         if (!_context.mounted || !_items.containsKey(key)) return;
         final value = read(next), off = next['disabled'] == true;
+        final confirm = next['confirm'];
+        _confirms.remove(key);
+        if (confirm is String) _confirms[value] = confirm;
         if (value == key && _items[key] == off) return;
         if (value != key && _items.containsKey(value)) {
           throw ArgumentError('Radio values must be unique: $value.');
@@ -394,6 +402,7 @@ class RadioGroupApi {
         _itemsChanged();
       },
       dispose: () {
+        _confirms.remove(key);
         if (!_context.mounted || _items.remove(key) == null) return;
         _itemsChanged();
       },
@@ -436,7 +445,12 @@ class RadioGroupApi {
 
   Iterable<AgentItem> _choices() => [
     for (final item in items)
-      AgentItem(item, _label?.call(item) ?? item, disabled: !isEnabled(item)),
+      AgentItem(
+        item,
+        _label?.call(item) ?? item,
+        disabled: !isEnabled(item),
+        confirm: _confirms[item],
+      ),
   ];
 
   Map<String, AgentMethod> _actions() => disabled || readOnly

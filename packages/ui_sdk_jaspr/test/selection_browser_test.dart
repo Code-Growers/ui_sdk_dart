@@ -104,14 +104,15 @@ void main() {
       );
       await pumpEventQueue();
       AgentComponent snapshot() => registry.query(within: 'Pages').single;
-      // Only the step itself: a refused step's look behind the other tabs
-      // would select them, and rendering them puts back the attributes this
-      // test changes by hand.
-      Future<AgentStatus> select(String name) async {
+      // Only the step itself, which names the tab by its value: a refused
+      // step's look behind the other tabs would select them, and rendering
+      // them puts back the attributes this test changes by hand.
+      Future<AgentStatus> select(String name, [String? value]) async {
         final step = AgentStep('Pages', 'setValue', [name]);
-        return (await registry.act([
-          step,
-        ], allow: (_, asked) => identical(asked, step))).status;
+        return (await registry.act(
+          [step],
+          allow: (_, asked) => asked.arguments.single == (value ?? name),
+        )).status;
       }
 
       final ref = snapshot().ref;
@@ -139,7 +140,7 @@ void main() {
       expect(snapshot().items.last.disabled, isTrue);
       expect(await select('c'), AgentStatus.refused);
       expect(await select('Locked'), AgentStatus.refused);
-      expect(await select('resume'), AgentStatus.completed);
+      expect(await select('resume', 'b'), AgentStatus.completed);
       expect(tabs.selected, 'b');
       expect(
         (await registry.act(

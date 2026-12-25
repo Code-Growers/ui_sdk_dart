@@ -169,6 +169,7 @@ class InputObservationBinding with ObservationPlacement {
       secret: secret || controller is PasswordController,
       resolveSecret: () => isInSecretScope() || _resolveSecret?.call() == true,
       hidden: isInHiddenScope,
+      resolveConfirm: () => surroundingConfirm?.call(),
       resolvePlaceholder: () => _resolvePlaceholder?.call(),
       read: () => {'value': controller.value},
       actions: () => _locked?.call() == true

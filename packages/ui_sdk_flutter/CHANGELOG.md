@@ -1,3 +1,8 @@
+## 0.1.0-dev.15
+
+- `confirm` on select, listbox, menu, tree and trigger menu items asks a person before an agent picks them.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.17.
+
 ## 0.1.0-dev.14
 
 - Links in navigation menus, popover triggers and pagination no longer report `javascript`, `data` and `vbscript` addresses to the semantics tree, which the web renders as anchors. Every other address works as before. `onNavigate` still gets every address.

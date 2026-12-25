@@ -218,6 +218,70 @@ void main() {
     },
   );
 
+  testWidgets('an agent asks before it takes out a row with `confirm`', (
+    tester,
+  ) async {
+    final tree = TreeController([
+      TreeItem('x', 'X'),
+      TreeItem('keys', 'Keys', confirm: 'Drops the keys'),
+    ], mode: TreeMode.multiple)..setSelected(['keys']);
+    final registry = ObservationRegistry();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, _) => SdkObservationScope(
+          registry: registry,
+          child: SdkTree(label: 'Files', controller: tree),
+        ),
+      ),
+    );
+    final result = await registry.act([
+      AgentStep('Files', 'setValue', [
+        ['x'],
+      ]),
+    ]);
+    expect(result.status, AgentStatus.confirmationRequired);
+    expect(tree.selected, ['keys']);
+  });
+
+  testWidgets('`allow` gets the value of a row an agent names by its label', (
+    tester,
+  ) async {
+    final tree = TreeController([
+      TreeItem('a', 'One'),
+      TreeItem('b', 'Same'),
+      TreeItem('c', 'Same'),
+    ], mode: TreeMode.multiple);
+    final registry = ObservationRegistry();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, _) => SdkObservationScope(
+          registry: registry,
+          child: SdkTree(label: 'Files', controller: tree),
+        ),
+      ),
+    );
+    final asked = <Object?>[];
+    Future<AgentStatus> select(String label) async => (await registry.act(
+      [
+        AgentStep('Files', 'setSelected', [
+          [label],
+        ]),
+      ],
+      allow: (_, step) {
+        asked.add(step.arguments.single);
+        return true;
+      },
+    )).status;
+    expect(await select('Same'), AgentStatus.refused);
+    expect(await select('One'), AgentStatus.completed);
+    expect(asked, [
+      ['a'],
+    ]);
+    expect(tree.selected, ['a']);
+  });
+
   testWidgets(
     'a disabled field set blocks tree focus, activation and observed actions',
     (tester) async {

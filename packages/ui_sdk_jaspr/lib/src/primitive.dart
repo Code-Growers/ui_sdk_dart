@@ -21,6 +21,8 @@ import 'dom_tree.dart'
 import 'input_event.dart' show isComposingInput, isKeyEvent;
 import 'observation_names.dart'
     show
+        agentChoiceConfirm,
+        agentConfirm,
         agentMarkWarning,
         checkAgentMarks,
         disabledObservationChoice,
@@ -93,10 +95,14 @@ class SdkObservationScope extends InheritedComponent {
   final ObservationRegistry registry;
   @override
   bool updateShouldNotify(SdkObservationScope old) => old.registry != registry;
+
+  /// [attributes] are those a component puts on a part of its own, like its
+  /// trigger. A `data-agent-confirm` in them covers the whole component.
   static ObservationRegistry? of(
     BuildContext context, {
     ObservationPlacement? placement,
     web.Node? Function()? anchor,
+    Map<String, String> attributes = const {},
   }) {
     if (kIsWeb && placement != null && context is Element) {
       web.Node? node() =>
@@ -115,6 +121,8 @@ class SdkObservationScope extends InheritedComponent {
         final node = root();
         return node != null && observationSecret(node);
       };
+      placement.surroundingConfirm = () =>
+          attributes['data-agent-confirm'] ?? agentConfirm(root());
       placement.surroundingHidden = () {
         final node = root();
         checkAgentMarks(node, agentMarkWarning);
@@ -243,6 +251,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
             api.itemId(value),
           ) as web.HTMLElement?)?.focus(),
         );
+        _bindItemMarks('item', api.itemId);
       } else if (instance.api case DateInputApi api) {
         api.bindFocusHandler(
           (part) => (web.document.getElementById(

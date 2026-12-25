@@ -1,3 +1,13 @@
+## 0.1.0-dev.17
+
+- An agent's step asks for every mark it meets: the control's own, its group's, the ones on each item it picks or takes out, and those of the items that change with them. A chosen combobox or select option keeps its mark after its list was replaced. Steps on anything unmarked run without asking, as before.
+- Add `confirm` to `SelectOption`, `MenuEntry`, `CommandItem`, `TreeItem`, `TriggerOption`, `ToastAction` and `ListboxItemProps`, for items a person must approve. `destructive` only changes how a menu entry looks, so add `confirm` where a person should decide.
+- Checkbox and toggle groups and their members in one registry share their marks, also those of a checkbox that the page hides. The headless listbox, tree and menu read the marks of their items. `confirm` on a submenu or a group of a menu covers the entries inside.
+- What runs after an approval is what the person approved. `allow` gets the value of an item and the whole text of a button. The step stops when its control, item or button changed or left while the person decided, and it asks again when a new mark appeared.
+- A label that several items share is refused, and the message lists their values.
+- `stageChanges`, its `revert` and the undo and seek of an `SdkHistory` with `allow` take their turn with an agent's steps, so no step, also a later one in the same call, runs while one of them waits for a person. Called from an `allow` callback, like to preview what a person decides on, they run at once. An undo or seek that nobody answers within `confirmationTimeout` ends without restoring more.
+- Add `surroundingConfirm` to `ObservationPlacement`, `AgentButton.key`, and `stepConfirms` and `stepItems` to `attach` and `ValueObservationBinding.bind`, for renderers and custom components.
+
 ## 0.1.0-dev.16
 
 - `cropPng` and `exportImage` leave out the photo's location, camera and other metadata, and keep its color profile when it fits the export. An image of another size than the crop's is refused before it's decoded.

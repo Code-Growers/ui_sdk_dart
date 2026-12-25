@@ -218,6 +218,11 @@ class CheckboxGroupApi {
   /// The checkboxes an agent can check, like upstream's agent `items`: the
   /// rendered ones in page order, then any of [allValues] with no checkbox.
   Iterable<AgentItem> _choices() sync* {
+    String? confirm(String value) {
+      final marks = _confirmsOf(value).toSet();
+      return marks.isEmpty ? null : marks.join('; ');
+    }
+
     final seen = <String>{};
     if (renderedItems case final read?) {
       for (final entry in read()) {
@@ -227,6 +232,7 @@ class CheckboxGroupApi {
           entry.label!.isEmpty ? entry.key : entry.label!,
           disabled:
               disabled || readOnly || entry.disabled || _locked(entry.key),
+          confirm: confirm(entry.key),
         );
       }
     }
@@ -240,8 +246,50 @@ class CheckboxGroupApi {
         value,
         label ?? value,
         disabled: disabled || readOnly || _locked(value),
+        confirm: confirm(value),
       );
     }
+  }
+
+  /// What the checkboxes for [value] need approved.
+  Iterable<String> _confirmsOf(String value) => [
+    for (final member in _members)
+      if (!member._parent && member._groupValue == value)
+        ?member._context.observationConfirm,
+  ];
+
+  /// What the checkboxes a parent checkbox changes need approved.
+  Iterable<String> _confirmsOfAll(bool checked) {
+    final latest = controller.latestValue, all = allValues;
+    return [
+      for (final value in {...all, ...latest})
+        if (!_locked(value) &&
+            latest.contains(value) != (checked && all.contains(value)))
+          ..._confirmsOf(value),
+    ];
+  }
+
+  /// What the checkboxes a [step] on the group changes need approved, when
+  /// [_choices] leaves them out, like a hidden one.
+  Iterable<String> _stepConfirms(AgentStep step) {
+    final input = step.arguments.firstOrNull;
+    final next = switch (step.action) {
+      'setValue' => agentStringList(input),
+      'setAll' when input is bool => [
+        ...controller.latestValue.where(_locked),
+        if (input) ...allValues.where((value) => !_locked(value)),
+      ],
+      _ => null,
+    };
+    if (next == null) return const [];
+    final latest = controller.latestValue;
+    final listed = {for (final item in _choices()) item.value};
+    return [
+      for (final value in {...latest, ...next})
+        if (!listed.contains(value) &&
+            latest.contains(value) != next.contains(value))
+          ..._confirmsOf(value),
+    ];
   }
 
   /// Updates the inherited state of the rendered group when its fieldset changes.
@@ -435,6 +483,7 @@ final checkboxGroupPrimitive =
       restore: (api, value) => api._restore(value),
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),
+      agentStepConfirms: (api, step) => api._stepConfirms(step),
       parts: (context, api) => (
         group: PrimitiveSlot<void, CheckboxGroupState>(
           (_) => (

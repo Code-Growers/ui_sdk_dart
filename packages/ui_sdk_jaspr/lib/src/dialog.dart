@@ -875,7 +875,14 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (component.observe) {
       c.bindObservation(
         observation,
-        SdkObservationScope.of(context, placement: observation),
+        SdkObservationScope.of(
+          context,
+          placement: observation,
+          attributes: {
+            ...component.dialogAttributes,
+            if (hasScrollViewport) ...component.viewportAttributes,
+          },
+        ),
         label: component.title,
         resolveLabel: !kIsWeb
             ? null

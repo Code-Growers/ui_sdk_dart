@@ -291,6 +291,38 @@ void checkAgentMarks(web.Element? node, [void Function(String)? warn]) {
 /// Receives development warnings about agent marks; tests replace it.
 void Function(String) agentMarkWarning = print;
 
+/// What a person must approve before an agent acts on [node]: the nearest
+/// `data-agent-confirm` around it, or around the place its portal was declared.
+String? agentConfirm(web.Element? node) {
+  while (node != null) {
+    final marked = composedClosest(node, '[data-agent-confirm]');
+    if (marked != null) return marked.getAttribute('data-agent-confirm');
+    final host = composedClosest(node, '[data-portal-host]');
+    node = host == null ? null : portalSources[host];
+  }
+  return null;
+}
+
+const _choices =
+    '[role=option], [role=treeitem], [role=radio], [role=tab], option';
+
+/// What a person must approve before an agent picks [item]: the mark on or
+/// around it, and those inside what it shows. [region] is the mark around the
+/// whole component, which every step on it asks anyway.
+String? agentChoiceConfirm(web.Element item, String? region) {
+  final marks = <String>{?agentConfirm(item)};
+  final inside = item.querySelectorAll('[data-agent-confirm]');
+  for (var index = 0; index < inside.length; index++) {
+    final mark = inside.item(index) as web.Element;
+    // A tree row holds its children, whose marks are their own.
+    final owner = mark.closest(_choices);
+    if (owner != null && owner != item && item.contains(owner)) continue;
+    marks.add(mark.getAttribute('data-agent-confirm') ?? '');
+  }
+  marks.remove(region);
+  return marks.isEmpty ? null : marks.join('; ');
+}
+
 bool observationSecret(web.HTMLElement? node) => node == null
     ? kIsWeb
     : composedClosest(node, '[data-agent-secret]') != null;

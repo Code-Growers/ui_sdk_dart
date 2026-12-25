@@ -8,6 +8,8 @@ import 'dom_tree.dart'
     show activeElementInTree, elementInTree, hasTreeFocus, typeaheadLabel;
 import 'dom_observation.dart'
     show
+        agentChoiceConfirm,
+        agentConfirm,
         nativeAccessibleName,
         observationRootName,
         nativeObservationSections,
@@ -457,6 +459,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   Iterable<AgentItem>? renderedItems() {
     final root = kIsWeb ? observationRoot.currentNode : null;
     if (root == null) return null;
+    final region = agentConfirm(root);
     final rows = root.querySelectorAll('[data-slot=tree-item]');
     final items = <AgentItem>[];
     for (var index = 0; index < rows.length; index++) {
@@ -479,6 +482,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
           value,
           label,
           disabled: c.isDisabled(value) || disabledObservationChoice(row),
+          confirm: agentChoiceConfirm(row, region) ?? c.item(value).confirm,
         ),
       );
     }
@@ -496,6 +500,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
       explainRefusal: c.agentRefusal,
       items: () => c.observationItems(disabledByAncestor: fieldsetDisabled),
       renderedItems: renderedItems,
+      stepItems: c.observationChanges,
       key: 'selected',
       action: 'setSelected',
       read: () => c.selected,

@@ -4,6 +4,8 @@ import 'primitive.dart';
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
     show
+        agentChoiceConfirm,
+        agentConfirm,
         observationRootName,
         nativeObservationSections,
         nativeAccessibleName,
@@ -175,6 +177,7 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
       for (final (index, value) in controller.items.indexed)
         '${component.id}-radio-$index': value,
     };
+    final region = agentConfirm(group);
     final nodes = group.querySelectorAll('input[type=radio]');
     for (var index = 0; index < nodes.length; index++) {
       final node = nodes.item(index) as web.HTMLInputElement;
@@ -192,6 +195,7 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
           label.isEmpty ? node.value : label,
           disabled:
               !controller.enabled(value) || disabledObservationChoice(node),
+          confirm: agentChoiceConfirm(node.closest('label') ?? node, region),
         ),
       );
     }

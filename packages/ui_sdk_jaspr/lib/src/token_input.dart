@@ -304,7 +304,11 @@ class _TokenEditor extends State<SdkTokenInput>
     c.bindObservation(
       observation,
       component.observe
-          ? SdkObservationScope.of(context, placement: observation)
+          ? SdkObservationScope.of(
+              context,
+              placement: observation,
+              attributes: component.attributes,
+            )
           : null,
       label: component.label,
       locked: () => disabled || component.readOnly,

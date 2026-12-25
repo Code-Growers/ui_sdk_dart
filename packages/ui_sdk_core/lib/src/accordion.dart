@@ -265,6 +265,7 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
       resolveLabel: resolveLabel,
       resolveSections: resolveSections,
       read: () => value,
+      reads: () => {'multiple': () => multiple},
       write: setValue,
       locked: locked,
       items: choices,

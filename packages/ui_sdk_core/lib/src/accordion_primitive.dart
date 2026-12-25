@@ -485,6 +485,7 @@ final accordionPrimitive =
           api.controller.setValue(value) && api.controller._sameValue(value),
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),
+      agentReads: (api) => {'multiple': () => api.controller.multiple},
       agentPlaces: (_, api) =>
           api.disabled ? null : api.controller._places(api._choices),
       parts: (context, api) => (

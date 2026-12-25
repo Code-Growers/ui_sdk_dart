@@ -91,7 +91,11 @@ class ToggleApi {
         _key = group == null ? null : options.value ?? group.createItemKey();
         if (group != null) {
           _mixed = false;
-          _membership = group.registerItem(item(), focus: focus);
+          _membership = group.registerItem(
+            item(),
+            focus: focus,
+            confirm: () => _context.observationConfirm,
+          );
           _unsubscribe = group.subscribe(groupChanged);
           groupChanged();
         }
@@ -235,6 +239,15 @@ typedef ToggleParts = ({
 final togglePrimitive =
     PrimitiveDefinition<ToggleOptions, bool, ToggleApi, ToggleParts>(
       name: 'toggle',
+      agentConfirm: (api) => api._group?.agentConfirm,
+      agentStepConfirms: (api, step) => switch (api._group) {
+        final group? when step.action == 'setPressed' =>
+          group.agentPressConfirms(
+            api._key!,
+            step.arguments.firstOrNull == true,
+          ),
+        _ => const [],
+      },
       agentActions: (_, api) => !api._canAct
           ? const {}
           : {

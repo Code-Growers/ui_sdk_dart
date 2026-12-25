@@ -65,10 +65,18 @@ class SdkListboxOptions {
 }
 
 class ListboxItemProps {
-  const ListboxItemProps(this.value, {this.label, this.disabled = false});
+  const ListboxItemProps(
+    this.value, {
+    this.label,
+    this.disabled = false,
+    this.confirm,
+  });
   final String value;
   final String? label;
   final bool disabled;
+
+  /// What a person must approve before an agent selects or drops this item, like "Gives full access".
+  final String? confirm;
 }
 
 /// The list. Report keys with [key]; a handled key returns true.
@@ -366,6 +374,7 @@ class ListboxApi {
       props['label'] as String? ?? value,
       disabled: props['disabled'] == true,
       group: props['group'] as String?,
+      confirm: props['confirm'] as String?,
     );
   }
 
@@ -380,6 +389,7 @@ class ListboxApi {
         if (next.value == entry.option.value &&
             next.label == entry.option.label &&
             next.disabled == entry.option.disabled &&
+            next.confirm == entry.option.confirm &&
             next.group == entry.option.group) {
           return;
         }
@@ -475,6 +485,8 @@ final listboxPrimitive =
       agentActions: (_, api) => api.disabled || api.controller.readOnly
           ? const {}
           : api.controller.observationActions(),
+      agentItems: (_, api) =>
+          api.controller.options.map((option) => option.agentItem),
       bindings: (api) => {
         'item': api._bindItem,
         'group-label': api._groupLabels.bind,

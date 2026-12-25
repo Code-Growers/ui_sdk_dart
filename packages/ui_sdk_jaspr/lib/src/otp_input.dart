@@ -285,7 +285,11 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
   @override
   Component build(BuildContext context) {
     observation.bind(
-      SdkObservationScope.of(context, placement: observation),
+      SdkObservationScope.of(
+        context,
+        placement: observation,
+        attributes: component.inputAttributes,
+      ),
       c,
       component: 'otp-input',
       key: 'value',

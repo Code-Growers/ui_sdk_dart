@@ -366,6 +366,7 @@ class _Region extends State<SdkToastRegion> {
           if (link) 'href': href else 'type': 'button',
           if (pending) 'aria-busy': 'true',
           if (pending) 'aria-disabled': 'true',
+          'data-agent-confirm': ?a.confirm,
         },
         events: {
           'click': (e) {
@@ -563,6 +564,8 @@ class _Region extends State<SdkToastRegion> {
             button.textContent?.trim() ?? '',
             press: () => button.click(),
             disabled: button.getAttribute('aria-disabled') == 'true',
+            confirm: button.getAttribute('data-agent-confirm'),
+            key: button,
           ),
     ];
   }

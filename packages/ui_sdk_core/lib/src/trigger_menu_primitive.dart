@@ -246,6 +246,7 @@ final triggerMenuPrimitive =
       api: TriggerMenuApi._,
       observedKey: 'open',
       agentItems: (_, api) => api.controller.agentChoices(),
+      agentStepConfirms: (api, step) => api.controller.agentConfirms(step),
       agentActions: (_, api) => {
         'close': (args) =>
             args.isEmpty &&

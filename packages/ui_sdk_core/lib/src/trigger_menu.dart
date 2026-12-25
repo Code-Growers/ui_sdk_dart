@@ -52,6 +52,7 @@ class TriggerOption extends SelectOption {
     super.label, {
     super.disabled,
     super.group,
+    super.confirm,
     this.keywords = const [],
     this.arguments = const [],
     this.after = TriggerAfter.compose,
@@ -932,6 +933,7 @@ class TriggerMenuController with ControllerNotifications {
           editorAdapter?.isReadOnly?.call() == true ||
           editorLocked?.call() == true,
       items: agentChoices,
+      stepConfirms: agentConfirms,
       extraActions: () => {
         if (open) 'choose': chooseFromAgent,
         'insert': (args) {
@@ -977,9 +979,15 @@ class TriggerMenuController with ControllerNotifications {
   Iterable<AgentItem> agentChoices() sync* {
     if (!open) return;
     for (final item in items) {
-      yield AgentItem(item.value, item.label, disabled: item.disabled);
+      yield item.agentItem;
     }
   }
+
+  /// What a person must approve for a choice beside the item's own mark: one
+  /// that completes a command's arguments runs that command.
+  Iterable<String?> agentConfirms(AgentStep step) => [
+    if (step.action == 'choose' && argument != null) _command?.confirm,
+  ];
 
   /// Resolves an agent's item by value or by its unambiguous label.
   bool chooseFromAgent(List<Object?> args) {

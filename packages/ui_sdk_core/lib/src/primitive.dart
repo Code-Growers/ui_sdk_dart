@@ -147,6 +147,9 @@ class PrimitiveDefinition<O, S, A, P> {
     this.agentShown,
     this.agentCommit,
     this.agentReads,
+    this.agentConfirm,
+    this.agentStepConfirms,
+    this.agentStepItems,
     this.secretOptions,
     this.privateParent,
     this.canReplaceSecretSelection,
@@ -192,6 +195,18 @@ class PrimitiveDefinition<O, S, A, P> {
   /// like an image cropper's `zoom` for `setZoom`. A step reads it to tell a
   /// set that's already done.
   final Map<String, Object? Function()> Function(A api)? agentReads;
+
+  /// More that every agent step on it needs approved, like the mark on the
+  /// group it belongs to.
+  final String? Function(A api)? agentConfirm;
+
+  /// What an agent's step needs approved for what else it changes, like the
+  /// members of a group that a parent checkbox checks.
+  final Iterable<String?> Function(A api, AgentStep step)? agentStepConfirms;
+
+  /// The items an agent's step changes beside those it names, by value, like
+  /// a tree's rows that check with their parent.
+  final Iterable<String> Function(A api, AgentStep step)? agentStepItems;
   final bool Function(O options)? secretOptions;
 
   /// A private enclosing control also redacts the names of its individual members.
@@ -262,6 +277,10 @@ class PrimitiveContext<O, S> with ControllerNotifications {
   bool get formDisabled => _formDisabled;
   late final bool Function() _readSecret;
   bool get observationSecret => !mounted || _readSecret();
+
+  /// What a person must approve before an agent acts on it, from its own mark
+  /// or the region around it, for the group it belongs to.
+  String? get observationConfirm => _control?.ownConfirm;
   void setFormDisabled(bool disabled) {
     if (!mounted || _formDisabled == disabled) return;
     _formDisabled = disabled;
@@ -612,6 +631,19 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       secret: secret,
       offLimits: offLimits,
       confirm: confirm,
+      resolveConfirm: definition.agentConfirm == null
+          ? null
+          : () => context.mounted ? definition.agentConfirm!(api) : null,
+      stepConfirms: definition.agentStepConfirms == null
+          ? null
+          : (step) => context.mounted
+                ? definition.agentStepConfirms!(api, step)
+                : const [],
+      stepItems: definition.agentStepItems == null
+          ? null
+          : (step) => context.mounted
+                ? definition.agentStepItems!(api, step)
+                : const [],
       items: () =>
           definition.agentItems?.call(context.options, api) ?? const [],
       places: definition.agentPlaces == null

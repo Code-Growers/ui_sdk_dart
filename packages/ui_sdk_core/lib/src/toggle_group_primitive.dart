@@ -38,10 +38,11 @@ class ToggleGroupOptions {
 /// A toggle's membership lasts until its owner removes it. Rebuilding the
 /// toggle can update its label, disabled state, and change callback.
 class ToggleGroupItemBinding {
-  ToggleGroupItemBinding._(this._owner, this._item, this._focus);
+  ToggleGroupItemBinding._(this._owner, this._item, this._focus, this._confirm);
   ToggleGroupApi? _owner;
   ToggleItem _item;
   final void Function()? _focus;
+  final String? Function()? _confirm;
   void update(ToggleItem item) {
     final owner = _owner;
     if (owner == null) return;
@@ -236,7 +237,29 @@ class ToggleGroupApi {
   Iterable<({String key, String? label, bool disabled})> Function()?
   renderedItems;
 
+  /// What every agent step on the group and its toggles needs approved.
+  String? get agentConfirm => _context.observationConfirm;
+
+  /// What the toggles for [key] need approved.
+  Iterable<String> _confirmsOf(String key) => [
+    for (final member in _members)
+      if (member._item.value == key) ?member._confirm?.call(),
+  ];
+
+  /// What a press of the toggle for [key] needs approved. In a single group it
+  /// releases the pressed one too.
+  Iterable<String> agentPressConfirms(String key, bool next) => [
+    ..._confirmsOf(key),
+    if (next && !controller.multiple)
+      for (final held in controller.value) ..._confirmsOf(held),
+  ];
+
   Iterable<AgentItem> _choices() sync* {
+    String? confirm(String key) {
+      final marks = _confirmsOf(key).toSet();
+      return marks.isEmpty ? null : marks.join('; ');
+    }
+
     final declared = {for (final item in controller.items) item.value: item};
     if (renderedItems case final read?) {
       for (final entry in read()) {
@@ -246,6 +269,7 @@ class ToggleGroupApi {
           entry.key,
           entry.label!.isEmpty ? item.label : entry.label!,
           disabled: disabled || item.disabled || entry.disabled,
+          confirm: confirm(entry.key),
         );
       }
     }
@@ -259,6 +283,7 @@ class ToggleGroupApi {
         item.value,
         item.label,
         disabled: disabled || item.disabled,
+        confirm: confirm(item.value),
       );
     }
   }
@@ -275,13 +300,15 @@ class ToggleGroupApi {
     return disabled..addAll(missing);
   }
 
+  /// [confirm] reads what a person must approve before an agent presses it.
   ToggleGroupItemBinding registerItem(
     ToggleItem item, {
     void Function()? focus,
+    String? Function()? confirm,
   }) {
     if (!_context.mounted) throw StateError('The toggle group is disposed.');
     if (item.value.isEmpty) throw ArgumentError.value(item.value, 'value');
-    final binding = ToggleGroupItemBinding._(this, item, focus);
+    final binding = ToggleGroupItemBinding._(this, item, focus, confirm);
     _members.add(binding);
     controller._members.add(binding);
     controller._refreshMembers();

@@ -382,6 +382,16 @@ final treePrimitive =
       observedKey: 'value',
       restore: (api, value) => api.setValue(value),
       agentActions: (_, api) => api._agentActions(),
+      agentItems: (_, api) => api.controller.observationItems(),
+      agentStepItems: (api, step) => api.controller.observationChanges(step),
+      agentReads: (api) => {
+        if (api.controller.checkable)
+          'checked': () => [
+            for (final row in api.controller.observationItems())
+              if (api.controller.checkState(row.value) == CheckState.checked)
+                row.value,
+          ],
+      },
       parts: (_, api) => (
         root: PrimitiveSlot<void, TreeRootState>((_) => api._root()),
         item: PrimitiveSlot<String, TreeItemState>(api._item),

@@ -1,6 +1,8 @@
 import 'input_event.dart' show isKeyEvent;
 import 'dom_observation.dart'
     show
+        agentChoiceConfirm,
+        agentConfirm,
         nativeObservationSections,
         visibleObservationChoice,
         disabledObservationChoice,
@@ -497,6 +499,10 @@ class _Navigation extends State<SdkNavigationMenu> {
         item.id,
         label.isEmpty ? item.id : label,
         disabled: item.disabled || disabledObservationChoice(trigger),
+        confirm: agentChoiceConfirm(
+          trigger,
+          agentConfirm(observationRoot.currentNode),
+        ),
       );
     }
   }

@@ -347,6 +347,7 @@ class _Collapsible extends State<SdkCollapsible> {
     final w = component;
     return SdkPrimitive(
       definition: collapsiblePrimitive,
+      confirm: w.triggerAttributes['data-agent-confirm'],
       options: CollapsibleOptions(
         open: w.expanded,
         defaultOpen: w.defaultOpen,

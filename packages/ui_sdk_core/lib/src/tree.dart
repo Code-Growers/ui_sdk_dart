@@ -15,10 +15,14 @@ class TreeItem {
     this.label, {
     Iterable<TreeItem>? children,
     this.disabled = false,
+    this.confirm,
   }) : children = children == null ? null : List.unmodifiable(children);
   final String value, label;
   final List<TreeItem>? children;
   final bool disabled;
+
+  /// What a person must approve before an agent selects, checks, expands or drops this item, like "Grants delete".
+  final String? confirm;
   bool get branch => children != null;
 }
 
@@ -441,6 +445,7 @@ class TreeController with ControllerNotifications {
               node.value,
               node.label,
               disabled: node.disabled,
+              confirm: node.confirm,
               children: node.value == value
                   ? children
                   : node.children!.map(replace),
@@ -555,6 +560,7 @@ class TreeController with ControllerNotifications {
         value,
         node.label,
         disabled: disabledByAncestor || isDisabled(value),
+        confirm: node.confirm,
       );
     }
   }
@@ -651,6 +657,28 @@ class TreeController with ControllerNotifications {
       }
     }
     return null;
+  }
+
+  /// The items an agent's [step] changes beside those it names: the ones a
+  /// set takes out, and the ones that check with their parent or children.
+  Iterable<String> observationChanges(AgentStep step) {
+    if (step.arguments.length != 1) return const [];
+    final asked = step.arguments.single;
+    final keys = asked == null ? const <String>[] : _agentItemKeys(asked);
+    if (keys == null) return const [];
+    final (next, held) = switch (step.action) {
+      'setValue' => (keys.toSet(), selected.toSet()),
+      'setChecked' when checkable => (
+        _allChecked(_compute(_expandChecks(_ordered(keys)))),
+        _allChecked(_states),
+      ),
+      'setExpanded' => (keys.toSet(), _expanded),
+      _ => (const <String>{}, const <String>{}),
+    };
+    return {
+      ...next,
+      ...held,
+    }.where((value) => next.contains(value) != held.contains(value));
   }
 
   Map<String, AgentMethod> observationActions() => {
@@ -952,6 +980,11 @@ class TreeController with ControllerNotifications {
     }
     return states;
   }
+
+  static Set<String> _allChecked(Map<String, CheckState> states) => {
+    for (final MapEntry(:key, :value) in states.entries)
+      if (value == CheckState.checked) key,
+  };
 
   void _refreshChecks() => _states = _compute(_checks);
   List<String> _report(Set<String> checks, Map<String, CheckState> states) => [

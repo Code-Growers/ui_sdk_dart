@@ -62,6 +62,10 @@ bool hasTreeFocus(web.Element element) =>
 web.Element? composedParent(web.Element node) =>
     node.assignedSlot ?? node.parentElement ?? _shadowHost(node);
 
+/// Where a portal's host was declared, so what is marked there still covers
+/// the content that moved.
+final portalSources = Expando<web.Element>();
+
 web.Element? composedClosest(web.Element element, String selector) {
   for (
     web.Element? current = element;

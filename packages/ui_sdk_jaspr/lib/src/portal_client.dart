@@ -1,4 +1,4 @@
-import 'dom_tree.dart' show deepFocusedElement, composedParent;
+import 'dom_tree.dart' show deepFocusedElement, composedParent, portalSources;
 
 import 'package:jaspr/client.dart';
 import 'package:jaspr/dom.dart';
@@ -171,6 +171,7 @@ class _RemoteElement extends MultiChildRenderObjectElement {
     host = root.node as web.HTMLElement;
     host.style.display = 'contents';
     host.setAttribute('data-portal-host', '');
+    portalSources[host] = source!.node as web.Element;
     return root;
   }
 

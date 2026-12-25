@@ -86,6 +86,18 @@ void main() {
       expect(files.any((f) => f.name == '.DS_Store'), isFalse);
     });
 
+    test('stops after 10,000 entries that give no file', () async {
+      final files = await readDroppedEntries([
+        _folder('/f', [
+          for (var i = 0; i < 9998; i++)
+            i.isEven ? _file('/f/$i/.DS_Store') : _folder('/f/$i', const []),
+          _file('/f/kept'),
+          _file('/f/late'),
+        ]),
+      ]);
+      expect(files.map((f) => f.name), ['kept']);
+    });
+
     test('a folder that fails to read keeps what was read', () async {
       final broken =
           (_entry('/broken', directory: true)..setProperty(

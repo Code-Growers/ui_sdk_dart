@@ -341,7 +341,7 @@ class DateTextFormat {
       normalized = normalized.replaceAll('I', 'ı').replaceAll('İ', 'i');
     }
     var words = _lowerCase(normalized);
-    if (words.isEmpty) return null;
+    if (words.isEmpty || words.length > _maxDateLength) return null;
     if (_rules.numericOrder != 'YDM' || _rules.separator != '-') {
       final iso = parseCivilDate(words);
       if (iso != null) return iso;
@@ -476,6 +476,8 @@ int firstDayOfWeek([String? locale]) {
 DateTime? parseDate(String text, {String? locale, DateTime? referenceDate}) =>
     DateTextFormat(locale).parse(text, referenceDate: referenceDate);
 
+// The longest date any locale writes has 68 characters.
+const _maxDateLength = 256;
 final _intervalToken = RegExp(r'\{([ab])([mygv])\}');
 final _thinSpaces = RegExp('[\u2009\u202f]');
 final _longToken = RegExp(r'\{(d|dd|m|mm|n|w|y|g)\}');

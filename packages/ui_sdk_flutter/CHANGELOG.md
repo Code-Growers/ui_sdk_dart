@@ -1,3 +1,11 @@
+## 0.1.0-dev.14
+
+- Links in navigation menus, popover triggers and pagination no longer report `javascript`, `data` and `vbscript` addresses to the semantics tree, which the web renders as anchors. Every other address works as before. `onNavigate` still gets every address.
+- Keyboards no longer correct, suggest or learn the text of a shown password, a `secret` input or one with a sensitive autofill hint.
+- On Android, the names and relative paths of files picked from a directory always stay inside it.
+- Picking an Android directory stops measuring a file once it's larger than `maxSize`. It fails with an error after 100,000 entries, or after reading 1 GiB to measure files without a known size.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.16.
+
 ## 0.1.0-dev.13
 
 - `SdkVirtualList` keeps the row of a jump in place as rows measure, until someone scrolls, presses a key or touches the list.

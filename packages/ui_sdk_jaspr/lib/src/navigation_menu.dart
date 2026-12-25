@@ -332,10 +332,11 @@ class _Navigation extends State<SdkNavigationMenu> {
   };
   Component link(NavigationLink l) {
     final icon = component.linkIcon?.call(l.id);
-    return a(
+    return Component.element(
+      tag: 'a',
       id: id(l.id),
-      href: l.href,
       attributes: {
+        'href': ?safeHref(l.href),
         'data-slot': 'navigation-menu-link',
         if (l.current) 'aria-current': 'page',
         if (icon != null) 'data-has-icon': '',
@@ -356,7 +357,7 @@ class _Navigation extends State<SdkNavigationMenu> {
           );
         },
       },
-      [
+      children: [
         if (icon != null)
           span(
             attributes: {

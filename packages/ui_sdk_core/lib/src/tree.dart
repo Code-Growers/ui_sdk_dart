@@ -22,12 +22,22 @@ class TreeItem {
   bool get branch => children != null;
 }
 
-/// Slash-separated paths preserve input order within folders and files.
+const _maxPathDepth = 256;
+
+/// Slash-separated paths preserve input order within folders and files. A path
+/// deeper than 256 levels keeps the rest of its segments together in
+/// the last level's label.
 List<TreeItem> treeFromPaths(Iterable<String> paths) {
   final children = <String, Set<String>>{'': {}};
   final labels = <String, String>{};
   for (final path in paths) {
     final parts = path.split('/').where((part) => part.isNotEmpty).toList();
+    if (parts.length > _maxPathDepth) {
+      final rest = parts.sublist(_maxPathDepth - 1).join('/');
+      parts
+        ..length = _maxPathDepth - 1
+        ..add(rest);
+    }
     var parent = '';
     for (final (i, part) in parts.indexed) {
       final key = parent.isEmpty ? part : '$parent/$part';
@@ -165,19 +175,20 @@ class TreeController with ControllerNotifications {
     List<TreeItem> roots,
   ) {
     final items = <String, TreeItem>{}, parents = <String, String?>{};
-    void index(TreeItem item, String? parent) {
+    // A loop rather than recursion, since items can nest without a limit.
+    final waiting = [
+      for (final item in roots.reversed) (item, null as String?),
+    ];
+    while (waiting.isNotEmpty) {
+      final (item, parent) = waiting.removeLast();
       if (item.value.isEmpty || items.containsKey(item.value)) {
         throw ArgumentError('Tree values must be unique and nonempty.');
       }
       items[item.value] = item;
       parents[item.value] = parent;
-      for (final child in item.children ?? const <TreeItem>[]) {
-        index(child, item.value);
+      for (final child in (item.children ?? const <TreeItem>[]).reversed) {
+        waiting.add((child, item.value));
       }
-    }
-
-    for (final item in roots) {
-      index(item, null);
     }
     return (items: items, parents: parents);
   }
@@ -482,17 +493,13 @@ class TreeController with ControllerNotifications {
 
   List<String> get visible {
     final result = <String>[];
-    void visit(TreeItem i) {
-      result.add(i.value);
-      if (isExpanded(i.value)) {
-        for (final child in i.children ?? const <TreeItem>[]) {
-          visit(child);
-        }
+    final waiting = roots.reversed.toList();
+    while (waiting.isNotEmpty) {
+      final item = waiting.removeLast();
+      result.add(item.value);
+      if (isExpanded(item.value)) {
+        waiting.addAll((item.children ?? const <TreeItem>[]).reversed);
       }
-    }
-
-    for (final root in roots) {
-      visit(root);
     }
     return result;
   }

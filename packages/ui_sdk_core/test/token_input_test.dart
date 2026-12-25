@@ -223,4 +223,32 @@ void main() {
     expect(c.history(), false);
     expect(c.label, '[Ada] ');
   });
+
+  test('text with many unfinished tokens parses in one pass', () {
+    const codec = TokenCodec();
+    final watch = Stopwatch()..start();
+    for (final text in ['[@' * 100000, '${'[@' * 100000}](x']) {
+      expect(codec.parse(text).single.label, text);
+    }
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    // Unfinished openers join the label of the token they lead into.
+    final token = codec.parse(r'a [@b [@c\] d](user:1)').last as InputToken;
+    expect((token.label, token.value), ('b [@c] d', '1'));
+    final next = codec.parse('[@a] [@b](user:2)');
+    expect(next.first.label, '[@a] ');
+    expect((next.last as InputToken).value, '2');
+  });
+
+  test('marked tokens paste only when they read like the plain text', () {
+    const html =
+        '<p>Hi</p><span data-ui-tokens="[@Ada](user:1)&#47;\nx">Ada</span>';
+    List<TokenInputSegment> pasted(String plain) {
+      final c = TokenInputController()..pasteClipboard(plain, html: html);
+      return c.value;
+    }
+
+    expect(pasted('Ada/\r\nx').whereType<InputToken>().single.value, '1');
+    expect(pasted('[@Ada](user:1)/\nx').first, isA<InputToken>());
+    expect(pasted('Grace').single.label, 'Grace');
+  });
 }

@@ -1354,6 +1354,19 @@ Future<bool> sdkConfirm(
 class _ConfirmHost extends State<SdkConfirmHost> {
   final _localQueue = ConfirmQueue<ConfirmOptions>();
   ConfirmQueue<ConfirmOptions> get queue => component.queue ?? _localQueue;
+
+  /// The question open when the current run of clicks began.
+  int? _clickedSession;
+
+  /// Whether [event] continues a double click that began on an earlier
+  /// question, so it doesn't answer one that just took its place.
+  bool _staleClick(web.Event event) {
+    final session = queue.controller.sessionNumber;
+    if ((event as web.UIEvent).detail > 1) return _clickedSession != session;
+    _clickedSession = session;
+    return false;
+  }
+
   @override
   Component build(BuildContext context) {
     final controller = queue.controller;
@@ -1371,13 +1384,16 @@ class _ConfirmHost extends State<SdkConfirmHost> {
           content: (question) => button(
             type: ButtonType.button,
             events: {
-              'click': (event) => InputSource.run(
-                event,
-                () => controller.close(
-                  value: 'confirm',
-                  reason: PopupReason.closePress,
-                ),
-              ),
+              'click': (event) {
+                if (_staleClick(event)) return;
+                InputSource.run(
+                  event,
+                  () => controller.close(
+                    value: 'confirm',
+                    reason: PopupReason.closePress,
+                  ),
+                );
+              },
             },
             [.text(question!.confirmLabel)],
           ),

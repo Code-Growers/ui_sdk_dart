@@ -151,7 +151,7 @@ class SdkTabs extends StatefulComponent {
 
   /// A tab with an href renders as a link, which keeps no button `type`. A
   /// press with a modifier key or another button opens it elsewhere and
-  /// leaves the selection as it was.
+  /// leaves the selection as it was. One [safeHref] refuses stays a button.
   final String? Function(String value)? tabHref;
   final bool Function(String value)? revealPanelOnFind;
   final String id, label;
@@ -327,10 +327,12 @@ class _TabsState extends State<SdkTabs> {
           ),
           for (final v in tabs.values)
             Component.element(
-              tag: component.tabHref?.call(v) == null ? 'button' : 'a',
+              tag: safeHref(component.tabHref?.call(v)) == null
+                  ? 'button'
+                  : 'a',
               id: id('tab', v),
               attributes: {
-                if (component.tabHref?.call(v) case final href?)
+                if (safeHref(component.tabHref?.call(v)) case final href?)
                   'href': href
                 else
                   'type': 'button',

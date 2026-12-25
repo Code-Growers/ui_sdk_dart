@@ -73,7 +73,9 @@ final unregister = registerFlutterAgentTools(registry);
 Then point any MCP client (OpenCode, Claude Code, Cursor, etc.) at the bundled stdio MCP bridge using the Flutter app's VM Service URI:
 
 ```sh
-dart run ui_sdk_core:ui_sdk_mcp --uri http://127.0.0.1:54321/token=/
+UI_SDK_VM_SERVICE_URI=http://127.0.0.1:54321/token=/ dart run ui_sdk_core:ui_sdk_mcp
 ```
+
+The URI holds a token that gives access to the running app. Set it in the environment, for example in the `env` block of your MCP client's configuration. `--uri <vm-service-uri>` works too, but other users of the machine may see a command's arguments.
 
 [Install with a coding agent](install-with-an-agent.md)

@@ -139,7 +139,11 @@ List<List<String>> monthGrid(
   final last = endOfMonth(date);
   var day = startOfWeek(first, weekStartsOn);
   final weeks = <List<String>>[];
-  while (fixedWeeks ? weeks.length < 6 : day.compareTo(last) <= 0) {
+  // The last week of year 9999 is cut short, so this looks for the month's last
+  // day in the weeks so far instead of stepping past it.
+  while (fixedWeeks
+      ? weeks.length < 6
+      : weeks.isEmpty || weeks.last.last.compareTo(last) < 0) {
     weeks.add([for (var i = 0; i < 7; i++) addDays(day, i)]);
     day = addDays(day, 7);
   }

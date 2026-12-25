@@ -63,7 +63,7 @@ class _FileState extends State<SdkFileInput> {
   Future<List<SdkFile<SdkNativeFile>>> nativePick(
     FileInputController<SdkNativeFile> owner,
   ) async {
-    if (owner.directory) return pickInputDirectory();
+    if (owner.directory) return pickInputDirectory(maxSize: owner.maxSize);
     final exts = owner.accept
         .where((s) => s.startsWith('.') && s.length > 1)
         .map((s) => s.substring(1))

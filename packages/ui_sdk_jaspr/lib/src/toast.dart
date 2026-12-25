@@ -359,11 +359,11 @@ class _Region extends State<SdkToastRegion> {
     final progress = region.progress(t.id);
     final progressBuilder = w.progressBuilder;
     Component action(ToastAction a, bool cancel) {
-      final link = a.href != null;
+      final href = safeHref(a.href), link = href != null;
       return Component.element(
         tag: link ? 'a' : 'button',
         attributes: {
-          if (link) 'href': a.href! else 'type': 'button',
+          if (link) 'href': href else 'type': 'button',
           if (pending) 'aria-busy': 'true',
           if (pending) 'aria-disabled': 'true',
         },

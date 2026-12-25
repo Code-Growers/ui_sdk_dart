@@ -75,7 +75,7 @@ class _PaginationState extends State<SdkPagination> {
       key: ValueKey((action, number)),
       button: href == null,
       link: href != null,
-      linkUrl: disabled ? null : href,
+      linkUrl: disabled ? null : semanticLinkUrl(href?.toString()),
       focusableWhenDisabled: href == null,
       label: label,
       selected: number == null ? null : number == c.page,

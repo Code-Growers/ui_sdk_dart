@@ -407,7 +407,8 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
           'disabled': '',
         if (customButton) 'role': 'button',
         if (item.kind == ToolbarKind.link) 'role': 'link',
-        if (item.kind == ToolbarKind.link && !disabled) 'href': item.href!,
+        if (item.kind == ToolbarKind.link && !disabled)
+          'href': ?safeHref(item.href),
       },
       events: events,
       children: [content],

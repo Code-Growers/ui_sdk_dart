@@ -99,9 +99,17 @@ List<TokenInputSegment> _normalize(Iterable<TokenInputSegment> segments) {
 
 class TokenCodec {
   const TokenCodec();
-  static final _pattern = RegExp(
-    r'\[@((?:\\[\s\S]|[^\\\]])*)\]\(([\w-]+):((?:\\[\s\S]|[^\\()])*)\)',
-  );
+  // What follows a label: its closing bracket, the type and the value.
+  static final _target = RegExp(r'\]\(([\w-]+):((?:\\[\s\S]|[^\\()])*)\)');
+
+  /// The first unescaped `]` from [at], or the end of [s].
+  static int _labelEnd(String s, int at) {
+    while (at < s.length && s.codeUnitAt(at) != 93) {
+      at += s.codeUnitAt(at) == 92 ? 2 : 1;
+    }
+    return math.min(at, s.length);
+  }
+
   String format(InputToken t) {
     String escape(String s, RegExp chars) =>
         s.replaceAllMapped(chars, (m) => '\\${m[0]}');
@@ -148,6 +156,9 @@ class TokenCodec {
   List<TokenInputSegment> parse(String s) {
     final parts = <TokenInputSegment>[], plain = StringBuffer();
     int index = 0;
+    // Every opener before a closing bracket shares it, so it's read only once.
+    var labelEnd = -1;
+    Match? target;
     String unescape(String s) =>
         s.replaceAllMapped(RegExp(r'\\([\s\S])'), (m) => m[1]!);
     while (index < s.length) {
@@ -156,7 +167,11 @@ class TokenCodec {
       final slashes = _slashes(s, at, index);
       plain.write(s.substring(index, at - slashes));
       plain.write('\\' * (slashes ~/ 2));
-      final match = slashes.isEven ? _pattern.matchAsPrefix(s, at) : null;
+      if (slashes.isEven && labelEnd < at + 2) {
+        labelEnd = _labelEnd(s, at + 2);
+        target = _target.matchAsPrefix(s, labelEnd);
+      }
+      final match = slashes.isEven ? target : null;
       if (match == null) {
         plain.write('[@');
         index = at + 2;
@@ -165,9 +180,9 @@ class TokenCodec {
         plain.clear();
         parts.add(
           InputToken(
-            type: match[2]!,
-            value: unescape(match[3]!),
-            label: unescape(match[1]!),
+            type: match[1]!,
+            value: unescape(match[2]!),
+            label: unescape(s.substring(at + 2, labelEnd)),
           ),
         );
         index = match.end;
@@ -531,6 +546,12 @@ class TokenInputController with ControllerNotifications {
     );
   }
 
+  /// Pastes [plain], or the tokens a token input marked in [html] when they
+  /// read the same as [plain].
+  ///
+  /// The clipboard can come from anywhere, so a token's value may not belong to
+  /// its label. Before acting on one, look its value up again, or cancel a
+  /// [TokenChangeReason.paste] change in [onChange].
   bool pasteClipboard(
     String plain, {
     String html = '',
@@ -539,23 +560,30 @@ class TokenInputController with ControllerNotifications {
     final marker = RegExp(
       r'data-ui-tokens="([^"]*)"',
     ).firstMatch(html)?.group(1);
-    final text =
-        marker?.replaceAllMapped(
-          RegExp(r'&(?:amp|quot|apos|lt|gt|#39|#47|#x27|#x2F);'),
-          (m) => const {
-            '&amp;': '&',
-            '&quot;': '"',
-            '&apos;': "'",
-            '&#39;': "'",
-            '&#x27;': "'",
-            '&#x2F;': '/',
-            '&#47;': '/',
-            '&lt;': '<',
-            '&gt;': '>',
-          }[m[0]]!,
-        ) ??
-        plain;
-    return insert(codec.parse(text), reason: reason);
+    final marked = marker?.replaceAllMapped(
+      RegExp(r'&(?:amp|quot|apos|lt|gt|#39|#47|#x27|#x2F);'),
+      (m) => const {
+        '&amp;': '&',
+        '&quot;': '"',
+        '&apos;': "'",
+        '&#39;': "'",
+        '&#x27;': "'",
+        '&#x2F;': '/',
+        '&#47;': '/',
+        '&lt;': '<',
+        '&gt;': '>',
+      }[m[0]]!,
+    );
+    if (marked != null) {
+      // Windows writes the clipboard's plain text with its own line breaks.
+      String lines(String text) => text.replaceAll('\r\n', '\n');
+      final parts = codec.parse(marked), seen = lines(plain);
+      if (seen == lines(marked) ||
+          seen == lines(parts.map((s) => s.label).join())) {
+        return insert(parts, reason: reason);
+      }
+    }
+    return insert(codec.parse(plain), reason: reason);
   }
 
   /// The value as agents read it: strings and token maps.
@@ -702,6 +730,8 @@ class TokenInputController with ControllerNotifications {
     );
   }
 
+  /// Pastes [text], with the tokens written in it. As with [pasteClipboard],
+  /// a token's value may not belong to its label.
   bool paste(String text) =>
       insert(codec.parse(text), reason: TokenChangeReason.paste);
   bool reset() => replace(0, length, _initial, reason: TokenChangeReason.reset);

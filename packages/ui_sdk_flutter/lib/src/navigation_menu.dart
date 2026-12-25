@@ -1,3 +1,4 @@
+import 'control.dart';
 import 'disclosure_panel.dart';
 import 'primitive.dart' show SdkObservationScope;
 
@@ -124,7 +125,7 @@ class _Navigation extends State<SdkNavigationMenu> {
     return Semantics(
       enabled: !disabled,
       link: href != null,
-      linkUrl: href == null ? null : Uri.tryParse(href),
+      linkUrl: semanticLinkUrl(href),
       button: href == null,
       expanded: expanded,
       selected: current ? true : null,

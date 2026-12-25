@@ -1,5 +1,6 @@
 export 'src/selection_model.dart';
 export 'src/roving_focus.dart';
+export 'src/safe_href.dart';
 export 'src/spatial.dart';
 export 'src/focus_recovery.dart';
 export 'src/layer_stack.dart';

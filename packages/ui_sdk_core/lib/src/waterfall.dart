@@ -95,11 +95,16 @@ class WaterfallController with ControllerNotifications {
   void syncExpanded(Iterable<String> values) => _tree.syncExpanded(values);
 
   void _updateNatural() {
+    // Keeps the distance between the two ends finite.
+    double bounded(double time) =>
+        time.clamp(-double.maxFinite / 2, double.maxFinite / 2);
     _natural = _rows.isEmpty
         ? (start: 0, end: 0)
         : (
-            start: _rows.values.map((r) => r.span.start).reduce(math.min),
-            end: _rows.values.map((r) => r.span.end).reduce(math.max),
+            start: bounded(
+              _rows.values.map((r) => r.span.start).reduce(math.min),
+            ),
+            end: bounded(_rows.values.map((r) => r.span.end).reduce(math.max)),
           );
   }
 
@@ -107,33 +112,44 @@ class WaterfallController with ControllerNotifications {
     Iterable<WaterfallSpan> spans,
   ) {
     final rows = <String, WaterfallRow>{};
-    List<TreeItem> index(List<WaterfallSpan> nodes, String? parent, int level) {
-      final result = <TreeItem>[];
-      for (final (i, span) in nodes.indexed) {
-        if (span.value.isEmpty || rows.containsKey(span.value)) {
-          throw ArgumentError('Span values must be unique and nonempty.');
-        }
-        rows[span.value] = (
+    // A loop rather than recursion, since a trace can nest without a limit.
+    final waiting = <WaterfallRow>[];
+    void add(List<WaterfallSpan> nodes, String? parent, int level) {
+      for (final (i, span) in nodes.indexed.toList().reversed) {
+        waiting.add((
           span: span,
           parent: parent,
           level: level,
           position: i + 1,
           siblings: nodes.length,
-        );
-        result.add(
-          TreeItem(
-            span.value,
-            span.label,
-            children: span.children.isEmpty
-                ? null
-                : index(span.children, span.value, level + 1),
-          ),
-        );
+        ));
       }
-      return result;
     }
 
-    return (items: index(spans.toList(), null, 1), rows: rows);
+    final roots = spans.toList();
+    add(roots, null, 1);
+    while (waiting.isNotEmpty) {
+      final row = waiting.removeLast(), span = row.span;
+      if (span.value.isEmpty || rows.containsKey(span.value)) {
+        throw ArgumentError('Span values must be unique and nonempty.');
+      }
+      rows[span.value] = row;
+      add(span.children, span.value, row.level + 1);
+    }
+    // Children come after their parent, so backwards every child is ready.
+    final items = <String, TreeItem>{};
+    List<TreeItem> itemsOf(List<WaterfallSpan> nodes) => [
+      for (final span in nodes) items[span.value]!,
+    ];
+    for (final row in rows.values.toList().reversed) {
+      final span = row.span;
+      items[span.value] = TreeItem(
+        span.value,
+        span.label,
+        children: span.children.isEmpty ? null : itemsOf(span.children),
+      );
+    }
+    return (items: itemsOf(roots), rows: rows);
   }
 
   final String locale;
@@ -148,7 +164,10 @@ class WaterfallController with ControllerNotifications {
   WaterfallRange get range => _override ?? _natural;
   void setRange(WaterfallRange? next) {
     if (next != null &&
-        (!next.start.isFinite || !next.end.isFinite || next.end < next.start)) {
+        (!next.start.isFinite ||
+            !next.end.isFinite ||
+            !(next.end - next.start).isFinite ||
+            next.end < next.start)) {
       throw ArgumentError.value(next);
     }
     if (_override == next) return;

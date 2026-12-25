@@ -33,20 +33,27 @@ const _systemFiles = {'.DS_Store', 'Thumbs.db', 'desktop.ini'};
 /// The most files read from dropped folders, so a huge folder can't stall the page.
 const folderFileLimit = 1000;
 
+/// The most entries visited in one drop, counting folders and skipped files.
+const _folderEntryLimit = 10000;
+
 /// Reads files from dropped [entries], walking into folders, up to [limit]
-/// files. A folder's reader returns its entries in batches (100 at a time in
-/// Chromium), so it's read until it returns none. Each file keeps its path
-/// inside the folder as its relative path. System files like `.DS_Store` are
-/// skipped. An entry that fails to read keeps the files read before it, and
-/// the rest still read; [onError] hears the failure.
+/// files and 10,000 entries, folders included. A folder's reader returns its
+/// entries in batches (100 at a time in Chromium), so it's read until it
+/// returns none. Each file keeps its path inside the folder as its relative
+/// path. System files like `.DS_Store` are skipped. An entry that fails to read
+/// keeps the files read before it, and the rest still read; [onError] hears the
+/// failure.
 Future<List<SdkFile<web.File>>> readDroppedEntries(
   Iterable<web.FileSystemEntry> entries, {
   int limit = folderFileLimit,
   void Function(Object error)? onError,
 }) async {
   final files = <SdkFile<web.File>>[];
+  var visited = 0;
+  bool full() => files.length >= limit || visited >= _folderEntryLimit;
   Future<void> visit(web.FileSystemEntry entry) async {
-    if (files.length >= limit) return;
+    if (full()) return;
+    visited++;
     final path = entry.fullPath.replaceFirst(RegExp('^/'), '');
     if (entry.isFile) {
       if (_systemFiles.contains(path.split('/').last)) return;
@@ -81,7 +88,7 @@ Future<List<SdkFile<web.File>>> readDroppedEntries(
         )).toJS,
       );
       final batch = await result.future;
-      if (batch.isEmpty || files.length >= limit) return;
+      if (batch.isEmpty || full()) return;
       for (final child in batch) {
         await visit(child);
       }

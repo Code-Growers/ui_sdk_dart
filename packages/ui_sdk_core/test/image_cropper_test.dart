@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:image/image.dart' as img;
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -253,5 +256,75 @@ void main() {
     final result = img.decodePng(c.cropPng(img.encodePng(src)))!;
     expect((result.width, result.height), (2, 1));
     expect(result.map((p) => p.r.toInt()), [2, 5]);
+  });
+
+  test('an export keeps the color profile and no other metadata', () {
+    img.IccProfile profile(String space) => img.IccProfile(
+      'My camera',
+      img.IccProfileCompression.none,
+      Uint8List(200)..setAll(16, space.codeUnits),
+    );
+    img.Image photo({String space = 'RGB ', int channels = 3}) =>
+        img.Image(width: 20, height: 10, numChannels: channels)
+          ..iccProfile = profile(space)
+          ..textData = {'Location': 'secret-place'}
+          ..exif.imageIfd['Make'] = 'secret-camera'
+          ..exif.gpsIfd['GPSLatitudeRef'] = 'N';
+    final c = ImageCropperController(width: 20, height: 10, frame: true);
+    final animated = photo()..addFrame(photo());
+    for (final bytes in [
+      img.encodeJpg(photo()),
+      img.encodePng(photo()),
+      img.encodePng(photo(channels: 4)),
+      img.encodePng(animated),
+    ]) {
+      expect(latin1.decode(bytes), contains('secret'));
+      for (final type in ['image/png', 'image/jpeg']) {
+        for (final circle in [false, true]) {
+          for (final width in [null, 40]) {
+            final out = c
+                .exportImage(
+                  bytes,
+                  type: type,
+                  circle: circle,
+                  outputWidth: width,
+                )
+                .bytes;
+            final text = latin1.decode(out), image = img.decodeImage(out)!;
+            expect(text, isNot(contains('secret')));
+            expect(text, isNot(contains('Exif')));
+            expect(text, isNot(contains('eXIf')));
+            expect(image.exif.isEmpty, isTrue);
+            expect(image.textData ?? {}, isEmpty);
+            expect(
+              image.iccProfile!.decompressed(),
+              profile('RGB ').decompressed(),
+            );
+          }
+        }
+      }
+    }
+    // A profile for other channels than the export's would only mislead.
+    final cmyk = img.encodePng(photo(space: 'CMYK'));
+    expect(img.decodePng(c.cropPng(cmyk))!.iccProfile, isNull);
+  });
+
+  test('an image of another size is refused before it is decoded', () {
+    final header = img.encodePng(img.Image(width: 20, height: 10));
+    // Only the header is left, so decoding it could not succeed.
+    final cut = Uint8List.fromList([
+      ...header.take(33),
+      ...header.skip(header.length - 12),
+    ]);
+    final c = ImageCropperController(width: 30, height: 10, frame: true);
+    expect(() => c.cropPng(cut), throwsArgumentError);
+  });
+
+  test('an image stored on its side still exports', () {
+    final photo = img.Image(width: 10, height: 20)
+      ..exif.imageIfd.orientation = 6;
+    final c = ImageCropperController(width: 20, height: 10, frame: true);
+    final out = img.decodePng(c.cropPng(img.encodeJpg(photo)))!;
+    expect((out.width, out.height), (20, 10));
   });
 }

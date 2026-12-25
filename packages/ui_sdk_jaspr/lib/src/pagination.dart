@@ -84,7 +84,7 @@ class _PaginationState extends State<SdkPagination> {
             'tabindex': '-1',
             'role': 'link',
           } else
-            'href': href(page),
+            'href': ?safeHref(href(page)),
         },
         events: {
           'click': (event) {

@@ -1,3 +1,10 @@
+## 0.1.0-dev.17
+
+- Links in tabs, pagination, menu triggers, navigation menus, hover cards, popover triggers, toasts and toolbars refuse `javascript`, `data` and `vbscript` addresses. Every other address works as before.
+- A double click on `SdkConfirmHost`'s confirm button answers only the question it began on.
+- Reading a dropped folder stops after 10,000 entries, counting folders and skipped files.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.16.
+
 ## 0.1.0-dev.16
 
 - Escape on the trigger of an open popover, tooltip or hover card closes it before the trigger's ancestors hear the key, so they see it as handled.

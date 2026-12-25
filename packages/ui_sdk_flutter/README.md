@@ -54,7 +54,7 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 - **In-app LLM tools**: wrap your `ObservationRegistry` in `AgentToolDispatcher(registry, allow: ...)` and pass `agentTools` (`act`, `query`, `snapshot`) directly to your LLM SDK's function-calling API.
 - **Flutter DevTools tab & external MCP**: call `registerFlutterAgentTools(registry)` in your app to expose `ext.ui_sdk.tools` and `ext.ui_sdk.call` over the Dart VM Service. This powers both:
   - the bundled **UI SDK Flutter DevTools tab** (semantic overview of mounted controls, state, choices, and an interactive action runner), and
-  - external MCP clients via `dart run ui_sdk_core:ui_sdk_mcp --uri <vm-service-uri>`.
+  - external MCP clients via `dart run ui_sdk_core:ui_sdk_mcp`, with the VM Service URI in the `UI_SDK_VM_SERVICE_URI` environment variable.
 
 See the [quickstart](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/get-started.md) for SDK requirements and Git setup. The [agent installation guide](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/install-with-an-agent.md) includes a setup prompt and instructions for the bundled skill. The [runtime guide](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/connect-an-agent.md) shows discovery, a path into a closed view, and a typed action.
 

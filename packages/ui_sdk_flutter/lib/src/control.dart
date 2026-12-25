@@ -29,6 +29,13 @@ ActionInput activationInput([Object? event]) {
   );
 }
 
+/// The address a link's semantics report, which the web renders as an anchor,
+/// or null when [safeHref] refuses it.
+Uri? semanticLinkUrl(String? href) {
+  final safe = safeHref(href);
+  return safe == null ? null : Uri.tryParse(safe);
+}
+
 /// Gives a custom widget the semantics, focus and agent actions of a control.
 class SdkActionControl extends StatelessWidget {
   const SdkActionControl({

@@ -1,3 +1,17 @@
+## 0.1.0-dev.16
+
+- `cropPng` and `exportImage` leave out the photo's location, camera and other metadata, and keep its color profile when it fits the export. An image of another size than the crop's is refused before it's decoded.
+- Add `safeHref`, the check the renderers use for links. It refuses `javascript`, `data` and `vbscript` addresses, and every other one passes.
+- `monthGrid` always returns, up to the last month an ISO date can hold.
+- `SdkColor.parse` only returns colors that every conversion can hold.
+- Reading colors, pasted dates and pasted tokens stays fast for text of any length.
+- `pasteClipboard` uses the tokens marked in the HTML only when they read the same as the plain text.
+- `cellsToText` and `CellRangeController.text` take `escapeFormulas`, for cells with text from other people that go to a spreadsheet.
+- A waterfall draws any finite span times, and traces nested to any depth.
+- `stackSpans` stays fast when many spans overlap.
+- `treeFromPaths` builds at most 256 levels. A deeper path keeps the rest of its segments in the last level's label.
+- `ui_sdk_mcp` recommends the `UI_SDK_VM_SERVICE_URI` environment variable for the VM Service URI, which keeps its token out of the command's arguments.
+
 ## 0.1.0-dev.15
 
 - Follow Vercel UI SDK at revision `b17cfa8`.

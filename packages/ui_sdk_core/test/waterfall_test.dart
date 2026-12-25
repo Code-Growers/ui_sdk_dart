@@ -157,4 +157,33 @@ void main() {
     expect(c.active, 'other');
     expect(c.expanded, isEmpty);
   });
+
+  test('spans at both ends of the number range still lay out', () {
+    final c = WaterfallController([
+      WaterfallSpan('a', 'A', -1e308, 1),
+      WaterfallSpan('b', 'B', 1e308, 1),
+    ]);
+    for (final tick in c.ticks()) {
+      expect(tick.position, inInclusiveRange(0, 100));
+    }
+    for (final row in c.allRows) {
+      expect(c.placement(row.span).start, inInclusiveRange(0, 100));
+      expect(c.barLabel(row.span), isNotEmpty);
+    }
+    expect(() => c.setRange((start: -1e308, end: 1e308)), throwsArgumentError);
+  });
+
+  test('a very deep trace indexes and expands', () {
+    const depth = 50000;
+    var span = WaterfallSpan('$depth', 'Span', 0, 1);
+    for (var i = depth - 1; i > 0; i--) {
+      span = WaterfallSpan('$i', 'Span', 0, 1, children: [span]);
+    }
+    final c = WaterfallController([span]);
+    expect(c.rows, hasLength(1));
+    c.expandAll();
+    expect(c.rows, hasLength(depth));
+    expect(c.rowOf('$depth')!.level, depth);
+    expect(c.rows.last.parent, '${depth - 1}');
+  });
 }

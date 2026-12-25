@@ -56,6 +56,13 @@ class _InputState extends State<SdkInput> {
   final observation = InputObservationBinding();
   ObservationRegistry? registry;
   bool inheritedDisabled = false;
+
+  /// Whether the text is a secret, also while a password shows.
+  bool get sensitive =>
+      widget.secret ||
+      widget.obscure ||
+      widget.controller is PasswordController ||
+      sensitiveAutofill(widget.autofillHints);
   void observe() => observation.bind(
     registry,
     widget.controller,
@@ -170,6 +177,10 @@ class _InputState extends State<SdkInput> {
               backgroundCursorColor: const Color(0xff888888),
               readOnly: widget.readOnly || disabled,
               obscureText: widget.obscure,
+              // Null leaves the choice to the platform and autofill hints.
+              autocorrect: sensitive ? false : null,
+              enableSuggestions: !sensitive,
+              enableIMEPersonalizedLearning: !sensitive,
               maxLines: widget.multiline ? null : 1,
               autofillHints: widget.autofillHints,
               keyboardType: widget.multiline

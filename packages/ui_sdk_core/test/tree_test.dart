@@ -352,4 +352,20 @@ void main() {
       );
     }
   });
+
+  test('a very long path keeps its last segments in one level', () {
+    final path = List.filled(50000, 'a').join('/');
+    final c = TreeController(treeFromPaths([path, 'a/b']));
+    var depth = 1;
+    var node = c.roots.single;
+    expect(node.children!.map((n) => n.value), ['a/a', 'a/b']);
+    while (node.children != null) {
+      node = node.children!.first;
+      depth++;
+    }
+    expect(depth, 256);
+    expect(node.value, path);
+    expect(node.label, path.substring(255 * 2));
+    c.dispose();
+  });
 }

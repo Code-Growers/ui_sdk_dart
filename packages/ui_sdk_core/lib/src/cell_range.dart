@@ -32,10 +32,21 @@ CellBounds _boundsOf(CellRange range) => (
 
 /// Text with tabs between cells and newlines between rows, quoted where a
 /// cell holds either, as spreadsheets copy it.
-String cellsToText(List<List<String>> rows) {
-  final special = RegExp('[\t\n\r"]');
-  String quote(String value) =>
-      special.hasMatch(value) ? '"${value.replaceAll('"', '""')}"' : value;
+///
+/// A spreadsheet runs a pasted cell that starts like a formula. Pass
+/// [escapeFormulas] when cells hold text from other people: it puts an
+/// apostrophe before such a cell, except a plain number like `-5`. It's off by
+/// default, so [textToCells] reads back the same cells.
+String cellsToText(List<List<String>> rows, {bool escapeFormulas = false}) {
+  final special = RegExp('[\t\n\r"]'), formula = RegExp(r'^\s*[=+\-@＝＋－＠]');
+  String quote(String value) {
+    final text =
+        escapeFormulas && formula.hasMatch(value) && num.tryParse(value) == null
+        ? "'$value"
+        : value;
+    return special.hasMatch(text) ? '"${text.replaceAll('"', '""')}"' : text;
+  }
+
   return rows.map((row) => row.map(quote).join('\t')).join('\n');
 }
 
@@ -329,8 +340,11 @@ class CellRangeController<E extends Object> with ControllerNotifications {
   }
 
   /// The range's text, read cell by cell, with tabs between cells and
-  /// newlines between rows.
-  String text(String Function(GridCell cell) read) {
+  /// newlines between rows. [escapeFormulas] is as in [cellsToText].
+  String text(
+    String Function(GridCell cell) read, {
+    bool escapeFormulas = false,
+  }) {
     final b = bounds;
     if (b == null) return '';
     return cellsToText([
@@ -339,7 +353,7 @@ class CellRangeController<E extends Object> with ControllerNotifications {
           for (var col = b.left; col <= b.right; col++)
             read((row: row, col: col)),
         ],
-    ]);
+    ], escapeFormulas: escapeFormulas);
   }
 }
 

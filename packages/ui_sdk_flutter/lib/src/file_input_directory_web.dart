@@ -9,7 +9,7 @@ import 'package:web/web.dart' as web;
 
 import 'native_file.dart';
 
-Future<List<SdkFile<SdkNativeFile>>> pickInputDirectory() async {
+Future<List<SdkFile<SdkNativeFile>>> pickInputDirectory({int? maxSize}) async {
   final input = web.HTMLInputElement()
     ..type = 'file'
     ..multiple = true

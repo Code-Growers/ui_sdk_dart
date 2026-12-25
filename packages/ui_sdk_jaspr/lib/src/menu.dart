@@ -1609,7 +1609,8 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
       final w = component;
       final expanded = w.controller.open && w.controller.activeTrigger == w.id;
       final native = w.tag == 'button',
-          link = w.tag == 'a' && w.href != null,
+          href = w.tag == 'a' ? safeHref(w.href) : null,
+          link = href != null,
           custom = !native && !link;
       return Component.element(
         tag: w.tag,
@@ -1618,7 +1619,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
         attributes: {
           if (native) 'type': 'button',
           if (native && w.disabled && !w.focusableWhenDisabled) 'disabled': '',
-          if (link) 'href': w.href!,
+          'href': ?href,
           if (custom) ...{
             'role': 'button',
             'tabindex': w.disabled && !w.focusableWhenDisabled ? '-1' : '0',

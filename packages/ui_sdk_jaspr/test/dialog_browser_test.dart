@@ -2185,6 +2185,59 @@ void main() {
     expect(await second, false);
   });
 
+  testClient('a double click on a confirmation answers only that question', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    tester.pumpComponent(
+      SdkConfirmHost(
+        id: 'questions',
+        child: Builder(
+          builder: (ctx) {
+            caller = ctx;
+            return span([]);
+          },
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    final first = sdkConfirm(caller, const ConfirmOptions('Archive?'));
+    bool? answer;
+    unawaited(
+      sdkConfirm(
+        caller,
+        const ConfirmOptions('Delete?'),
+      ).then((value) => answer = value),
+    );
+    await pumpEventQueue();
+    final dialog =
+        web.document.getElementById('questions') as web.HTMLDialogElement;
+    Future<void> click(int count) async {
+      dialog
+          .querySelector('button:not([data-dialog-close])')!
+          .dispatchEvent(
+            web.MouseEvent(
+              'click',
+              web.MouseEventInit(
+                bubbles: true,
+                cancelable: true,
+                detail: count,
+              ),
+            ),
+          );
+      await pumpEventQueue();
+    }
+
+    await click(1);
+    expect(await first, true);
+    expect(dialog.textContent, contains('Delete?'));
+    await click(2);
+    expect(answer, isNull);
+    expect(dialog.textContent, contains('Delete?'));
+    await click(1);
+    expect(answer, true);
+  });
+
   testClient(
     'detached trigger opens a dialog and a pending close action preserves its session',
     (tester) async {

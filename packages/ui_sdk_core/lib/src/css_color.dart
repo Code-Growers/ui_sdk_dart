@@ -696,9 +696,10 @@ class SdkColor {
                 !const {'rgb', 'rgba', 'hsl', 'hsla'}.contains(name))) {
       return null;
     }
-    final parts = slash.first.trim().split(
-      comma ? RegExp(r'\s*,\s*') : RegExp(r'\s+'),
-    );
+    final values = slash.first.trim();
+    final parts = comma
+        ? values.split(',').map((part) => part.trim()).toList()
+        : values.split(RegExp(r'\s+'));
     String? opacity = slash.length == 2 ? slash.last.trim() : null;
     if (comma && parts.length == 4) opacity = parts.removeLast();
     if (comma && (opacity == 'none' || parts.contains('none'))) return null;
@@ -753,7 +754,9 @@ class SdkColor {
           'grad': .9,
           'rad': 180 / math.pi,
         }[unit];
-        if (factor == null) throw const FormatException();
+        if (factor == null || !(n * factor).isFinite) {
+          throw const FormatException();
+        }
         return n * factor % 360;
       }
       if (unit != '' && unit != '%') throw const FormatException();
@@ -768,7 +771,8 @@ class SdkColor {
         SdkColorSpace.hsl || SdkColorSpace.hwb => 100.0,
         _ => 1.0,
       };
-      final v = unit == '%' ? n * max / 100 : n;
+      // Far beyond any gamut, and small enough for every conversion.
+      final v = (unit == '%' ? n * max / 100 : n).clamp(-1e6, 1e6);
       if (i == 0 &&
           const {
             SdkColorSpace.lab,

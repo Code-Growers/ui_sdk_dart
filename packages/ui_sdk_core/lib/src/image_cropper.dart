@@ -795,9 +795,14 @@ class ImageCropperController with ControllerNotifications {
     );
   }
 
+  /// The crop of the image in [bytes] as a PNG, like [exportImage] writes it.
   Uint8List cropPng(Uint8List bytes, {bool? circle}) =>
       exportImage(bytes, circle: circle).bytes;
 
+  /// The crop of the image in [bytes], encoded as [type].
+  ///
+  /// Keeps the image's color profile. Its other metadata, like the location,
+  /// camera and time a photo was taken, is left out.
   ({Uint8List bytes, String type, String name}) exportImage(
     Uint8List bytes, {
     bool? circle,
@@ -812,7 +817,18 @@ class ImageCropperController with ControllerNotifications {
     if (quality != null && (!quality.isFinite || quality < 0 || quality > 1)) {
       throw ArgumentError.value(quality, 'quality');
     }
-    final decoded = img.decodeImage(bytes);
+    final decoder = img.findDecoderForData(bytes);
+    // Compare the size in the header first, so an image that can't match isn't
+    // decoded. EXIF orientation may swap the sides, and icons have no size here.
+    final info = decoder?.startDecode(bytes);
+    if (info != null &&
+        info.width > 0 &&
+        info.height > 0 &&
+        (info.width != width || info.height != height) &&
+        (info.width != height || info.height != width)) {
+      throw ArgumentError('Image dimensions differ from crop geometry');
+    }
+    final decoded = decoder?.decode(bytes);
     if (decoded == null) throw const FormatException('Unsupported image');
     var source = img.bakeOrientation(decoded);
     if (source.width != width || source.height != height) {
@@ -874,6 +890,13 @@ class ImageCropperController with ControllerNotifications {
       }
       crop = opaque;
     }
+    final profile = _exportProfile(decoded, crop, jpeg: jpeg);
+    for (final frame in crop.frames) {
+      frame
+        ..exif = img.ExifData()
+        ..textData = null
+        ..iccProfile = profile;
+    }
     final extension = jpeg ? 'jpg' : 'png';
     final stem = sourceName.replaceFirst(RegExp(r'\.[^.]+$'), '');
     return (
@@ -884,6 +907,28 @@ class ImageCropperController with ControllerNotifications {
       name: name ?? '$stem.$extension',
     );
   }
+}
+
+/// The color profile of [source] when it describes the pixels [output] encodes.
+img.IccProfile? _exportProfile(
+  img.Image source,
+  img.Image output, {
+  required bool jpeg,
+}) {
+  final Uint8List data;
+  try {
+    final profile = source.iccProfile?.clone().decompressed();
+    if (profile == null || profile.length < 128) return null;
+    data = profile;
+  } on img.ImageException {
+    return null;
+  }
+  final gray = !jpeg && !output.hasPalette && output.numChannels < 3;
+  // An ICC header names the profile's color space at byte 16.
+  final space = String.fromCharCodes(data, 16, 20);
+  return space == (gray ? 'GRAY' : 'RGB ')
+      ? img.IccProfile('ICC profile', img.IccProfileCompression.none, data)
+      : null;
 }
 
 /// Frame-wheel input uses the visible crop to keep the point under the cursor fixed.

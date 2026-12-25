@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 /// A half-open interval on a named track. Applications can keep event or
 /// booking data with the interval while it moves between tracks.
 class TrackSpan<T> {
@@ -39,25 +41,34 @@ Map<String, SpanLane> stackSpans<T>(Iterable<TrackSpan<T>> spans) {
       final end = b.$2.end.compareTo(a.$2.end);
       return end != 0 ? end : a.$1.compareTo(b.$1);
     });
-    final ends = <double>[], group = <(String, int)>[];
+    // Lanes in use by when they end, and the free ones by number.
+    final busy = SplayTreeSet<(double, int)>((a, b) {
+      final end = a.$1.compareTo(b.$1);
+      return end != 0 ? end : a.$2.compareTo(b.$2);
+    });
+    final free = SplayTreeSet<int>(), group = <(String, int)>[];
+    var lanes = 0;
     var groupEnd = double.negativeInfinity;
     void finishGroup() {
       for (final (id, lane) in group) {
-        result[id] = (lane: lane, lanes: ends.length);
+        result[id] = (lane: lane, lanes: lanes);
       }
       group.clear();
-      ends.clear();
+      busy.clear();
+      free.clear();
+      lanes = 0;
     }
 
     for (final (_, span) in track) {
       if (span.start >= groupEnd) finishGroup();
-      var lane = ends.indexWhere((end) => end <= span.start);
-      if (lane < 0) {
-        lane = ends.length;
-        ends.add(span.end);
-      } else {
-        ends[lane] = span.end;
+      while (busy.isNotEmpty && busy.first.$1 <= span.start) {
+        final ended = busy.first;
+        busy.remove(ended);
+        free.add(ended.$2);
       }
+      final lane = free.isEmpty ? lanes++ : free.first;
+      free.remove(lane);
+      busy.add((span.end, lane));
       group.add((span.id, lane));
       if (span.end > groupEnd) groupEnd = span.end;
     }

@@ -9,13 +9,19 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 /// called `registerFlutterAgentTools(registry)`.
 ///
 /// Usage:
-///   dart run ui_sdk_core:ui_sdk_mcp --uri http://127.0.0.1:54321/token=/
+///   UI_SDK_VM_SERVICE_URI=http://127.0.0.1:54321/token=/ \
+///     dart run ui_sdk_core:ui_sdk_mcp
+///
+/// The URI holds a token that gives access to the app. `--uri <uri>` works too,
+/// but other users of the machine may see a command's arguments.
 Future<void> main(List<String> args) async {
   final uri = _parseUri(args);
   if (uri == null) {
     stderr.writeln(
-      'Usage: dart run ui_sdk_core:ui_sdk_mcp --uri <vm-service-uri>\n'
-      'Or set the UI_SDK_VM_SERVICE_URI environment variable.',
+      'Set the UI_SDK_VM_SERVICE_URI environment variable to the VM Service '
+      'URI and run: dart run ui_sdk_core:ui_sdk_mcp\n'
+      'Or pass --uri <vm-service-uri>. The URI holds an access token, and '
+      'other users of this machine may see it in the arguments.',
     );
     exitCode = 64;
     return;

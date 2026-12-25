@@ -969,7 +969,7 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
       child: Semantics(
         button: widget.href == null,
         link: widget.href != null,
-        linkUrl: widget.href == null ? null : Uri.tryParse(widget.href!),
+        linkUrl: semanticLinkUrl(widget.href),
         tooltip: widget.tooltip,
         enabled: !widget.disabled,
         expanded: widget.controller is HoverPopupController

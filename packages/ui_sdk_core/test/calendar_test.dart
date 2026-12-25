@@ -319,4 +319,17 @@ void main() {
     c.press(DateTime(2024, 6, 3, 21));
     expect(c.value, [day(6, 1)]);
   });
+
+  test('a month grid ends in the last month an ISO date can hold', () {
+    for (var start = 0; start < 7; start++) {
+      final weeks = monthGrid(
+        '9999-12-01',
+        weekStartsOn: start,
+        fixedWeeks: false,
+      );
+      expect(weeks.length, inInclusiveRange(5, 6));
+      expect(weeks.last, contains('9999-12-31'));
+    }
+    expect(monthGrid('2026-02-01', fixedWeeks: false), hasLength(4));
+  });
 }

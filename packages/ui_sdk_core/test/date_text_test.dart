@@ -103,4 +103,15 @@ void main() {
     }
     expect(DateTextFormat('de').placeholder, 'TT.MM.JJJJ');
   });
+
+  test('text far longer than any date is refused right away', () {
+    final watch = Stopwatch()..start();
+    expect(parseDate('日' * 4000, locale: 'ja'), isNull);
+    expect(parseDate('a' * 1000000, locale: 'en-US'), isNull);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    expect(
+      parseDate('${' ' * 300}2026年10月16日金曜日', locale: 'ja'),
+      DateTime.utc(2026, 10, 16),
+    );
+  });
 }

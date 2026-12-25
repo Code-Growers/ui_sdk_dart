@@ -1216,7 +1216,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               'data-open': ''
             else
               'data-closed': '',
-            if (w._href == null) 'type': 'button' else 'href': w._href!,
+            if (w._href == null)
+              'type': 'button'
+            else
+              'href': ?safeHref(w._href),
             if (w.disabled && !w.focusableWhenDisabled) 'disabled': '',
             if (w.disabled) 'aria-disabled': 'true',
             if (!w._isTooltip && w._href == null) ...{
@@ -1483,7 +1486,7 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
       tag: href == null ? 'button' : 'a',
       id: id,
       attributes: {
-        if (href == null) 'type': 'button' else 'href': href!,
+        if (href == null) 'type': 'button' else 'href': ?safeHref(href),
         if (disabled && href == null) 'disabled': '',
         if (disabled) 'aria-disabled': 'true',
         if ((shortcutHint ??

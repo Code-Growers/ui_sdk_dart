@@ -73,4 +73,36 @@ void main() {
       }
     },
   );
+
+  test('huge channels parse to colors every space can hold', () {
+    for (final text in [
+      'color(srgb 1e200 0 0)',
+      'color(srgb-linear 1e300 -1e300 1)',
+      'color(display-p3 0 1e200 0)',
+      'color(xyz 1e308 -1e308 0)',
+      'color(xyz-d50 1e308% 1e308% 0)',
+      'lab(50 1e300 -1e300)',
+      'lch(50 1e300 20)',
+      'oklab(0.5 1e300 1e300)',
+      'oklch(0.5 1e300 20)',
+      'hsl(20 1e300% 1e300%)',
+      'hwb(20 1e300% 1e300%)',
+    ]) {
+      final color = SdkColor.parse(text)!;
+      for (final space in SdkColorSpace.values) {
+        expect(() => color.convert(space), returnsNormally, reason: text);
+      }
+      expect(color.toGamut().inGamut(), isTrue, reason: text);
+    }
+    expect(SdkColor.parse('hsl(1e308turn 50% 50%)'), isNull);
+  });
+
+  test('comma colors read long runs of spaces in one pass', () {
+    final gap = ' ' * 200000;
+    final watch = Stopwatch()..start();
+    expect(SdkColor.parse('rgb(1${gap}1,0,0)'), isNull);
+    final spaced = SdkColor.parse('rgb(255$gap,${gap}0 , 0)')!;
+    expect(spaced.coords, [1, 0, 0]);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+  });
 }

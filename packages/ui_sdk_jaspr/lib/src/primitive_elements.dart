@@ -393,6 +393,178 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     };
   }
 
+  /// Reads the `data-agent-confirm` on the items an agent's step changes, for
+  /// parts the app renders itself, by the values [needed] gives for each.
+  /// While one isn't on the page, [show] renders it a moment, like by opening
+  /// a closed list, and returns what puts the page back. The person's focus
+  /// and scrolling stay where they are.
+  void _bindUnseenMarks(
+    List<String> slots, {
+    required String Function(String value) id,
+    required Iterable<String> Function(String value) needed,
+    void Function()? Function(Set<String> missing)? show,
+  }) {
+    final owner = instance.context;
+    instance.readItemMarks = (values) async {
+      final wanted = {for (final value in values) value: needed(value).toSet()};
+      Map<String, web.Element> onPage() {
+        final parts = {
+          for (final slot in slots)
+            for (final part in elements(owner, slot)) part.key: part.el,
+        };
+        return {
+          for (final item in wanted.values.expand((items) => items))
+            item: ?parts[item] ?? web.document.getElementById(id(item)),
+        };
+      }
+
+      Set<String> missing(Map<String, web.Element> found) => {
+        for (final item in wanted.values.expand((items) => items))
+          if (!found.containsKey(item)) item,
+      };
+      final marks = <String, String?>{};
+      void read(Map<String, web.Element> found) {
+        final region = instance.surroundingConfirm?.call();
+        for (final MapEntry(key: item, value: el) in found.entries) {
+          marks[item] = agentChoiceConfirm(el, region);
+        }
+      }
+
+      var found = onPage();
+      read(found);
+      final unseen = missing(found);
+      if (unseen.isNotEmpty && show != null) {
+        final putBack = _keepPlace();
+        final hide = withChangeSource(ChangeSource.agent, () => show(unseen));
+        if (hide != null) {
+          // The parts render in a microtask, before the page paints. Ones
+          // their owner opens or loads can take longer.
+          await pumpFrames();
+          for (var i = 0; i < 4 && missing(onPage()).isNotEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 16));
+          }
+          if (owner.mounted) {
+            found = onPage();
+            read(found);
+            withChangeSource(ChangeSource.agent, hide);
+          }
+          await pumpFrames();
+          putBack();
+          // A closing popup can hand focus back once its events ran.
+          await Future<void>.delayed(Duration.zero);
+          putBack();
+        }
+      }
+      return (
+        items: [
+          for (final MapEntry(key: value, value: items) in wanted.entries)
+            for (final item in items)
+              if (marks[item] case final mark?)
+                AgentItem(value, '', confirm: mark),
+        ],
+        unread: {
+          for (final MapEntry(key: value, value: items) in wanted.entries)
+            if (!items.every(marks.containsKey)) value,
+        },
+      );
+    };
+  }
+
+  /// The last argument runs the command it belongs to, so it needs that
+  /// one's mark too. The menu no longer lists the command then, so its mark
+  /// is read as it's chosen, while the page still shows it.
+  void _bindCommandMarks(TriggerMenuApi api) {
+    TriggerOption? command;
+    var seen = false;
+    String? mark;
+    instance.context.addListener(() {
+      final chosen = api.controller.command;
+      if (identical(chosen, command)) return;
+      command = chosen;
+      final el = chosen == null
+          ? null
+          : web.document.getElementById(api.optionId(chosen.value));
+      seen = el != null;
+      mark = el == null
+          ? null
+          : agentChoiceConfirm(el, instance.surroundingConfirm?.call());
+    });
+    final read = instance.readItemMarks!;
+    instance.readItemMarks = (values) async {
+      final (:items, :unread) = await read(values);
+      if (api.controller.command == null) return (items: items, unread: unread);
+      final arguments = values.where(
+        (value) => api.controller.items.any((item) => item.value == value),
+      );
+      return (
+        items: [
+          ...items,
+          if (mark case final mark?)
+            for (final value in arguments) AgentItem(value, '', confirm: mark),
+        ],
+        unread: {...unread, if (!seen) ...arguments},
+      );
+    };
+  }
+
+  /// Lets the frames that are due render.
+  Future<void> pumpFrames() async {
+    for (var i = 0; i < 8; i++) {
+      await Future<void>.value();
+    }
+  }
+
+  /// Notes where focus and scrolling are. Returns what puts them back.
+  void Function() _keepPlace() {
+    final focused = deepFocusedElement(web.document.activeElement);
+    final scrolled = <web.Element, (double, double)>{};
+    void note(web.Element? from) {
+      for (var el = from; el != null; el = composedParent(el)) {
+        scrolled[el] = (el.scrollLeft.toDouble(), el.scrollTop.toDouble());
+      }
+    }
+
+    note(focused);
+    note((context as Element).slot.target?.renderObject.node?.parentElement);
+    if (web.document.scrollingElement case final page?) {
+      scrolled[page] = (page.scrollLeft.toDouble(), page.scrollTop.toDouble());
+    }
+    return () {
+      final now = deepFocusedElement(web.document.activeElement);
+      if (now != focused) {
+        if (focused != null &&
+            focused != web.document.body &&
+            focused.isConnected) {
+          (focused as web.HTMLElement).focus(
+            web.FocusOptions(preventScroll: true),
+          );
+        } else {
+          (now as web.HTMLElement?)?.blur();
+        }
+      }
+      for (final MapEntry(key: el, value: (left, top)) in scrolled.entries) {
+        if (el.scrollLeft != left) el.scrollLeft = left;
+        if (el.scrollTop != top) el.scrollTop = top;
+      }
+    };
+  }
+
+  void _bindSuggestionMarks(
+    SuggestionsController Function() controller,
+    String Function(String value) id,
+  ) => _bindUnseenMarks(
+    ['item'],
+    id: id,
+    // A typed text that names no option has nothing to read.
+    needed: (value) => [?controller().agentOption(value)?.value],
+    show: (_) {
+      final c = controller();
+      if (c.isOpen) return null;
+      c.show();
+      return () => c.dismiss(imperative: true);
+    },
+  );
+
   void _bindListbox(ListboxApi api) {
     _bindItemMarks('item');
     final owner = instance.context;

@@ -4,6 +4,7 @@
 import 'client_render.dart';
 import 'announce.dart';
 import 'field.dart' show SdkFieldScope;
+import 'item_marks.dart';
 import 'dom_observation.dart' show nativeObservationSections, observationSecret;
 
 import 'dart:async';
@@ -25,7 +26,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'controller_view.dart';
-import 'primitive.dart' show SdkObservationScope;
+import 'primitive.dart' show PrimitiveScopeLookup, SdkObservationScope;
 
 void _syncCompletion(
   AutocompleteController controller,
@@ -413,11 +414,23 @@ class SdkCombobox extends StatelessComponent {
         required: required,
         requiredMessage: requiredMessage,
         presentation: presentation,
-        builder: (sheet, editorKey, mirrorKey, pressEditor) => div(
+        markup: (value) => switch (c.agentOption(value)) {
+          null => null,
+          final option => (
+            element: web.document.getElementById(optionId(option.value)),
+            build: () => optionBuilder?.call(
+              option,
+              false,
+              c is ComboboxController && c.selected.contains(option.value),
+            ),
+          ),
+        },
+        builder: (sheet, editorKey, mirrorKey, pressEditor, copies) => div(
           id: id,
           attributes: {'data-suggestions': ''},
           events: {'focusout': (event) => leaveField(event, sheet)},
           [
+            copies,
             if (!popupEditor && c is ComboboxController && valueBuilder != null)
               valueBuilder!(currentValue()),
             if (c is ComboboxController && c.multiple)
@@ -1013,7 +1026,11 @@ class _SuggestionForm extends StatefulComponent {
     required this.requiredMessage,
     required this.builder,
     required this.presentation,
+    required this.markup,
   });
+
+  /// What the page shows for the option an agent's step names.
+  final ItemMarkup? Function(String value) markup;
   final String? Function(String label)? removalAnnouncement;
   final String id, label, requiredMessage;
   final bool popupEditor;
@@ -1026,6 +1043,7 @@ class _SuggestionForm extends StatefulComponent {
     GlobalNodeKey<web.HTMLInputElement> editorKey,
     GlobalNodeKey<web.HTMLInputElement> mirrorKey,
     void Function(web.Event) pressEditor,
+    Component copies,
   )
   builder;
   final PopupPresentation presentation;
@@ -1038,6 +1056,23 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   final mirrorKey = GlobalNodeKey<web.HTMLInputElement>();
   (web.HTMLInputElement?, web.HTMLInputElement?, String, int?)? _completion;
   final observation = ValueObservationBinding<Object?>();
+  final marks = ItemMarks();
+
+  // The options an agent's step picks or takes out, on the page or not.
+  Future<AgentItemMarks> readMarks(Set<String> values, String? region) =>
+      marks.read({
+        for (final value in values) value: [?component.markup(value)],
+      }, region: region);
+
+  /// The typed primitive that hosts the field and observes it instead.
+  ObservationPlacement? host(BuildContext context) {
+    final c = component.controller;
+    final combobox = comboboxPrimitive.maybeOf(context);
+    if (identical(combobox?.api.controller, c)) return combobox;
+    final autocomplete = autocompletePrimitive.maybeOf(context);
+    return identical(autocomplete?.api.controller, c) ? autocomplete : null;
+  }
+
   web.HTMLElement? namedControl;
   web.MutationObserver? nameObserver;
 
@@ -1246,6 +1281,11 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   @override
   Component build(BuildContext context) {
     if (kIsWeb) context.binding.addPostFrameCallback(syncEditors);
+    if (kIsWeb) {
+      final reader = component.observe ? observation : host(context);
+      reader?.readItemMarks = (values) =>
+          readMarks(values, reader.surroundingConfirm?.call());
+    }
     component.controller.bindObservation(
       observation,
       component.observe
@@ -1259,6 +1299,12 @@ class _SuggestionFormState extends State<_SuggestionForm> {
       resolveSections: () => nativeObservationSections(trigger ?? input),
       unavailable: () => kIsWeb && !canUsePopupTrigger(trigger ?? input),
     );
-    return component.builder(sheet, editorKey, mirrorKey, pressEditor);
+    return component.builder(
+      sheet,
+      editorKey,
+      mirrorKey,
+      pressEditor,
+      marks.copies,
+    );
   }
 }

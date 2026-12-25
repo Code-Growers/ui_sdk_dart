@@ -1,6 +1,8 @@
 // Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
 // i, p, s...), so short parameter names here shadow them on purpose.
 // ignore_for_file: avoid_types_as_parameter_names
+import 'dialog_layer.dart' show DialogLayer;
+
 import 'dart:async';
 
 import 'package:jaspr/dom.dart';
@@ -139,6 +141,10 @@ class _NativeControl {
           : null,
       // A mark can come and go on any element around it.
       resolveConfirm: () => agentConfirm(node),
+      // An approved step on a marked text input stops behind a modal.
+      inert: metadata.kind == _NativeKind.text
+          ? () => agentConfirm(node) != null && DialogLayer.covers(node)
+          : null,
       stepConfirms: (_) => replacedConfirms(),
       read: () => {
         if (metadata.kind != _NativeKind.button)

@@ -6,6 +6,7 @@ import 'controller_view.dart';
 import 'field.dart' show SdkFieldSet;
 import 'observation_choices.dart';
 import 'popover.dart' show PopupTriggerAnchor;
+import 'shortcuts.dart' show behindModal;
 import 'toolbar.dart' show JoinedToolbarMember;
 
 class _WidgetObservationPosition implements ObservationPosition {
@@ -145,6 +146,12 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       offLimits: widget.offLimits,
       confirm: widget.confirm,
     );
+    if (instance.api is TextInputApi) {
+      // An approved step on a marked text input stops behind a modal. One
+      // without a mark takes text there as before.
+      instance.surroundingInert = () =>
+          widget.confirm != null && mounted && behindModal(context);
+    }
     if (instance.api case AccordionApi api) {
       api.renderedChoices = () => accordionChoices(api);
       api.bindFocusHandler(

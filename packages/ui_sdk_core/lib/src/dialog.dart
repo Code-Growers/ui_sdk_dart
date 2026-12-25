@@ -876,8 +876,35 @@ class _ConfirmDialogController<P> extends DialogController<P, String> {
   ) : super(alert: true, onOpenChange: change);
 
   final void Function() onUnmount;
+
+  /// Runs a moment after an approval, while a next question can take its place.
+  Timer? _settling;
+  void _settle() {
+    _settling?.cancel();
+    _settling = Timer(const Duration(milliseconds: 500), () {
+      _settling = null;
+    });
+  }
+
+  /// The end of a double press on the last question's button doesn't approve
+  /// the question that took its place.
+  @override
+  bool close({String? value, PopupReason reason = PopupReason.imperative}) {
+    if (value == 'confirm' &&
+        reason == PopupReason.closePress &&
+        _settling != null) {
+      if (isOpen) _settle();
+      return false;
+    }
+    final closed = super.close(value: value, reason: reason);
+    if (closed && value == 'confirm') _settle();
+    return closed;
+  }
+
   @override
   void unmount() {
+    _settling?.cancel();
+    _settling = null;
     onUnmount();
     super.unmount();
   }

@@ -277,6 +277,64 @@ class AgentToolDispatcher {
   }
 }
 
+/// One registration of [agentTools] with an outside agent, like over WebMCP or
+/// the Dart VM Service. [end] cancels its queued and running calls.
+class AgentToolRegistration {
+  AgentToolRegistration(this.registry, {this.allow});
+
+  final ObservationRegistry registry;
+  final AgentAllow? allow;
+  late final _dispatcher = AgentToolDispatcher(
+    registry,
+    allow: allow == null ? null : _allow,
+  );
+  final _calls = <Completer<void>>{};
+  bool _ended = false;
+
+  static const _over = {'error': 'The agent tools were disconnected.'};
+
+  /// [AgentToolDispatcher.call] until the registration ends. [listen] gets
+  /// what cancels this call alone, and returns what stops listening.
+  Future<Object?> call(
+    String name, [
+    Map<String, Object?> input = const {},
+    void Function() Function(void Function() cancel)? listen,
+  ]) async {
+    if (_ended) return _over;
+    // A step that ends the registration is the last one its call runs.
+    final cancel = Completer<void>.sync();
+    _calls.add(cancel);
+    final release = listen?.call(() {
+      if (!cancel.isCompleted) cancel.complete();
+    });
+    try {
+      final result = await _dispatcher.call(name, input, null, cancel.future);
+      // What act did before the end is still told.
+      return _ended && name != 'act' ? _over : result;
+    } finally {
+      release?.call();
+      _calls.remove(cancel);
+    }
+  }
+
+  // An answer that comes once the registration ended approves nothing.
+  FutureOr<bool> _allow(AgentComponent control, AgentStep step) {
+    if (_ended) return false;
+    final answer = allow!(control, step);
+    return answer is Future<bool>
+        ? answer.then((allowed) => allowed && !_ended)
+        : answer;
+  }
+
+  /// Ends the registration: its calls stop, and no later one runs.
+  void end() {
+    _ended = true;
+    for (final call in _calls.toList()) {
+      if (!call.isCompleted) call.complete();
+    }
+  }
+}
+
 /// Converts an [AgentComponent] into a JSON-encodable map.
 Map<String, Object?> agentComponentToJson(AgentComponent component) {
   if (component.ref == 'closed' && component.component == 'closed') {

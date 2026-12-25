@@ -1293,4 +1293,52 @@ void main() {
       );
     },
   );
+
+  testWidgets('a confirmation is out of an agent\'s reach, and a double tap '
+      'leaves the next question open', (tester) async {
+    final registry = ObservationRegistry();
+    final queue = ConfirmQueue<ConfirmOptions>();
+    await tester.pumpWidget(
+      SdkObservationScope(
+        registry: registry,
+        child: WidgetsApp(
+          color: const Color(0xff000000),
+          pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+            settings: settings,
+            pageBuilder: (context, _, _) => builder(context),
+          ),
+          home: SdkConfirmHost(queue: queue, child: const SizedBox.expand()),
+        ),
+      ),
+    );
+    expect(registry.snapshot(), isEmpty);
+    // Opened without a question, it has nothing to approve.
+    unawaited(queue.controller.open());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Continue'), findsNothing);
+    queue.controller.close();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+
+    final first = queue(const ConfirmOptions('Archive?'));
+    bool? answer;
+    unawaited(
+      queue(const ConfirmOptions('Delete?')).then((value) => answer = value),
+    );
+    await tester.pumpAndSettle();
+    expect(registry.snapshot(), isEmpty);
+    await tester.tap(find.text('Continue'));
+    expect(await first, true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Delete?'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(answer, isNull);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(answer, true);
+  });
 }

@@ -23,4 +23,29 @@ void main() {
       expect(confirm.controller.isOpen, false);
     },
   );
+
+  test('a quick second press leaves the next question open', () async {
+    final confirm = ConfirmQueue<String>();
+    addTearDown(confirm.controller.unmount);
+    bool press() => confirm.controller.close(
+      value: 'confirm',
+      reason: PopupReason.closePress,
+    );
+    final first = confirm('first'), second = confirm('second');
+    expect(press(), true);
+    expect(await first, true);
+    await pumpEventQueue();
+    expect(confirm.controller.payload, 'second');
+    expect(press(), false);
+    expect(confirm.controller.isOpen, true);
+    await Future<void>.delayed(const Duration(milliseconds: 550));
+    expect(press(), true);
+    expect(await second, true);
+
+    // Saying no needs no wait.
+    final third = confirm('third');
+    await pumpEventQueue();
+    expect(confirm.controller.close(reason: PopupReason.closePress), true);
+    expect(await third, false);
+  });
 }

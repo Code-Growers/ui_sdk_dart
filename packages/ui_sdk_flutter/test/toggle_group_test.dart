@@ -346,4 +346,35 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     c.dispose();
   });
+
+  testWidgets('an agent asks for the mark on one toggle of a group', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final c = ToggleGroupController(const [
+      ToggleItem('a', 'A'),
+      ToggleItem('b', 'B', confirm: 'Shares it'),
+    ]);
+    await tester.pumpWidget(
+      SdkObservationScope(
+        registry: registry,
+        child: WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => SdkToggleGroup(label: 'Mode', controller: c),
+        ),
+      ),
+    );
+    Future<AgentStatus> toggle(String key) async => (await registry.act([
+      AgentStep('Mode', 'toggle', [key]),
+    ])).status;
+    expect(await toggle('b'), AgentStatus.confirmationRequired);
+    c.setValue(['b']);
+    // Pressing the other one releases it.
+    expect(await toggle('a'), AgentStatus.confirmationRequired);
+    expect(c.value, ['b']);
+    c.setValue([]);
+    expect(await toggle('a'), AgentStatus.completed);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+  });
 }

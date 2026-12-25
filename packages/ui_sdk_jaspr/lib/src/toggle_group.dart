@@ -6,6 +6,7 @@ import 'dom_observation.dart'
         nativeObservationSections,
         observationSecret,
         observationItemDisabled;
+import 'observation_names.dart' show agentInnerConfirms;
 import 'client_render.dart';
 import 'fieldset_state.dart';
 import 'input_source.dart';
@@ -144,6 +145,15 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       inheritedDisabled: () => fieldsetDisabled,
       resolveSecret: () => observationSecret(root.currentNode),
       itemDisabled: (key) => observationItemDisabled(root.currentNode, id(key)),
+      itemConfirm: (key) {
+        final toggle = renderedItems()
+            .where((entry) => entry.item.value == key)
+            .firstOrNull;
+        final marks = toggle == null
+            ? const <String>{}
+            : agentInnerConfirms(toggle.el);
+        return marks.isEmpty ? null : marks.join('; ');
+      },
     );
     final orientation = c.roving.vertical ? 'vertical' : 'horizontal';
     final toolbar = joinedToolbar(context);

@@ -567,6 +567,24 @@ class CommandController with ControllerNotifications, HiddenOptions {
     );
   }
 
+  /// The items with [value] an agent's step can name: one it runs, or a page
+  /// on the way to another.
+  Iterable<CommandItem> agentCommands(String value) {
+    final found = <CommandItem>{
+      for (final item in results)
+        if (item.value == value) item,
+    };
+    void visit(List<CommandItem> level) {
+      for (final item in level) {
+        if (item.value == value) found.add(item);
+        if (item.children case final children?) visit(children);
+      }
+    }
+
+    visit(items);
+    return found;
+  }
+
   /// What a person must approve for each page on [path].
   Iterable<String?> _pageConfirms(List<String>? path) sync* {
     var level = items;

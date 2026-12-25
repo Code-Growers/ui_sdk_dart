@@ -42,6 +42,19 @@ bool shortcutLayerActive(
       allowLayer?.call(active) == true;
 }
 
+/// Whether a modal popup or another route covers [owner], also one on a
+/// navigator around its own.
+bool behindModal(BuildContext owner) {
+  if (!shortcutLayerActive(owner)) return true;
+  BuildContext? context = owner;
+  while (context != null) {
+    final route = ModalRoute.of(context);
+    if (route?.isCurrent == false) return true;
+    context = route?.navigator?.context;
+  }
+  return false;
+}
+
 /// Runs the keyboard shortcuts registered in an [SdkShortcutRegistry] for the
 /// widgets below it.
 class SdkShortcutHost extends StatelessWidget {

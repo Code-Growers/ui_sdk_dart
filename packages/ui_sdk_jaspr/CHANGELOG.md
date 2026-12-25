@@ -1,3 +1,13 @@
+## 0.1.0-dev.19
+
+- `data-agent-confirm` in the markup of a single option counts while its select, combobox, menu, command palette or trigger menu is closed, for every step that picks it or takes it out. A headless command palette and navigation menu don't read the mark of a single item. The person's focus and scroll position stay. When a mark can't be read, a person is asked.
+- `data-agent-confirm` on a tree row counts while the row is collapsed or outside the rendered window, in `SdkTree` and the headless tree.
+- `data-agent-confirm` on one toggle of an `SdkToggleGroup` counts for the steps that press or release it. `ToggleItem.confirm` does the same in the data.
+- An approved step on a marked text input stops when a modal covered the input while the person decided.
+- Agents can't see, open or answer the dialog of `SdkConfirmHost`, and without a question it renders nothing. A double click doesn't approve the next question.
+- Ending a `registerTools` registration cancels its waiting and running calls.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.18.
+
 ## 0.1.0-dev.18
 
 - `data-agent-confirm` counts around every component, on its outermost element and in the attributes it takes, like `SdkMenu.triggerAttributes`, for every step on it. It's read for each step, so a mark can come and go. Steps on anything unmarked run without asking, as before.

@@ -10,6 +10,7 @@ import 'focusable_descendants.dart';
 import 'input_source.dart';
 import 'dialog_back.dart' show PopupBack;
 import 'choice_indicator.dart';
+import 'item_marks.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
 import 'popup_geometry.dart';
@@ -311,6 +312,34 @@ class _Menu extends State<SdkMenu> {
 
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final observation = ValueObservationBinding<bool>();
+  final marks = ItemMarks();
+
+  // The marks of the entries an agent presses, with those of the submenus
+  // each is in and of the radio item it takes the place of.
+  Future<AgentItemMarks> readMarks(Set<String> values, String? region) =>
+      marks.read({
+        for (final value in values)
+          value: [
+            for (final entry in c.agentPressed(value))
+              if (entry.kind != MenuEntryKind.group)
+                (
+                  element: web.document.getElementById(entryId(entry.id)),
+                  build: () => entryCopy(entry),
+                ),
+          ],
+      }, region: region);
+
+  Component? entryCopy(MenuEntry entry) {
+    final checked = c.checked(entry);
+    final item = component.itemBuilder?.call(entry, false, checked);
+    final indicator =
+        const {MenuEntryKind.checkbox, MenuEntryKind.radio}.contains(entry.kind)
+        ? component.indicatorBuilder?.call(entry, checked)
+        : null;
+    return item == null && indicator == null
+        ? null
+        : Component.fragment([?item, ?indicator]);
+  }
 
   SdkMenuController get c => component.controller;
   String get activeId =>
@@ -1012,6 +1041,17 @@ class _Menu extends State<SdkMenu> {
     // The trigger an agent's Button shares, so it counts as one button.
     observation.trigger = () =>
         kIsWeb ? web.document.getElementById(triggerId) : null;
+    if (kIsWeb) {
+      // A typed primitive that hosts the menu reads the marks here too.
+      final host = component.observe ? null : menuPrimitive.maybeOf(context);
+      final ObservationPlacement? reader = component.observe
+          ? observation
+          : host != null && identical(host.api.controller, c)
+          ? host
+          : null;
+      reader?.readItemMarks = (values) =>
+          readMarks(values, reader.surroundingConfirm?.call());
+    }
     c.bindObservation(
       observation,
       component.observe
@@ -1071,6 +1111,7 @@ class _Menu extends State<SdkMenu> {
         },
       },
       [
+        marks.copies,
         SdkShortcutHost(registry: shortcuts, anchors: shortcutAnchors),
         if (component.externalTrigger == null)
           button(

@@ -10,7 +10,7 @@ const String uiSdkToolsExtension = 'ext.ui_sdk.tools';
 /// `snapshot` on the active [ObservationRegistry].
 const String uiSdkCallExtension = 'ext.ui_sdk.call';
 
-AgentToolDispatcher? _activeDispatcher;
+AgentToolRegistration? _active;
 bool _extensionsRegistered = false;
 
 /// Exposes [registry]'s `act`, `query`, and `snapshot` tools over the Dart VM
@@ -18,14 +18,16 @@ bool _extensionsRegistered = false;
 /// the `ui_sdk_mcp` bridge can inspect and operate a running Flutter app
 /// without opening extra network ports.
 ///
-/// Returns a disposer that disconnects this registration. For in-app LLM
-/// function calling, use [AgentToolDispatcher] directly.
+/// Returns a disposer that disconnects this registration and cancels its queued
+/// and running calls, as another registration that takes its place does. For
+/// in-app LLM function calling, use [AgentToolDispatcher] directly.
 void Function() registerFlutterAgentTools(
   ObservationRegistry registry, {
   AgentAllow? allow,
 }) {
-  final dispatcher = AgentToolDispatcher(registry, allow: allow);
-  _activeDispatcher = dispatcher;
+  final registration = AgentToolRegistration(registry, allow: allow);
+  _active?.end();
+  _active = registration;
   if (!_extensionsRegistered) {
     _extensionsRegistered = true;
     developer.registerExtension(uiSdkToolsExtension, (_, _) async {
@@ -35,7 +37,7 @@ void Function() registerFlutterAgentTools(
       );
     });
     developer.registerExtension(uiSdkCallExtension, (_, parameters) async {
-      final current = _activeDispatcher;
+      final current = _active;
       if (current == null) {
         return developer.ServiceExtensionResponse.result(
           jsonEncode({'error': 'No ObservationRegistry is currently active.'}),
@@ -69,8 +71,7 @@ void Function() registerFlutterAgentTools(
     });
   }
   return () {
-    if (identical(_activeDispatcher, dispatcher)) {
-      _activeDispatcher = null;
-    }
+    registration.end();
+    if (identical(_active, registration)) _active = null;
   };
 }

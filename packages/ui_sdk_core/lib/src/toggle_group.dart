@@ -29,9 +29,13 @@ class ToggleItem {
     this.label, {
     this.disabled = false,
     this.onChange,
+    this.confirm,
   });
   final String value, label;
   final bool disabled;
+
+  /// What a person must approve before an agent presses or releases this toggle, like "Makes it public".
+  final String? confirm;
   final void Function(ToggleChange)? onChange;
 }
 
@@ -195,6 +199,9 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     bool Function()? inheritedDisabled,
     bool Function()? resolveSecret,
     bool Function(String)? itemDisabled,
+
+    /// The mark on a rendered toggle, beside its item's own.
+    String? Function(String)? itemConfirm,
   }) {
     binding.bind(
       registry,
@@ -219,6 +226,14 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
       action: 'setValue',
       read: () => value,
       reads: () => {'multiple': () => multiple},
+      stepConfirms: (step) => [
+        for (final key in _agentChanges(
+          step,
+          secret: secret || resolveSecret?.call() == true,
+        ))
+          for (final item in items)
+            if (item.value == key) ...[item.confirm, itemConfirm?.call(key)],
+      ],
       write: (next) => _setAgentValue(next, itemDisabled: itemDisabled),
       locked: () =>
           disabled ||
@@ -290,6 +305,27 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     final ordered = _ordered(next);
     return _sameValue(ordered) ||
         _setValue(ordered, notifyItems: true) && _sameValue(ordered);
+  }
+
+  /// The toggles an agent's [step] presses or releases. Which ones a [secret]
+  /// group holds is never said, so a step on it counts them all.
+  Iterable<String> _agentChanges(AgentStep step, {required bool secret}) {
+    final input = step.arguments.firstOrNull;
+    final asked = switch (step.action) {
+      'setValue' => agentStringList(input)?.toSet(),
+      'toggle' when input is String => {input},
+      _ => null,
+    };
+    if (asked == null) return const [];
+    if (secret) return items.map((item) => item.value);
+    final toggles = step.action == 'toggle';
+    return {
+      for (final key in {...value, ...asked})
+        if (toggles
+            ? asked.contains(key) || !multiple
+            : asked.contains(key) != value.contains(key))
+          key,
+    };
   }
 
   Map<String, AgentMethod> _agentActions({

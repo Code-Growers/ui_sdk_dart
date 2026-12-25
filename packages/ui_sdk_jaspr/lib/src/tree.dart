@@ -6,6 +6,7 @@ import 'disclosure_panel.dart';
 import 'fieldset_state.dart';
 import 'dom_tree.dart'
     show activeElementInTree, elementInTree, hasTreeFocus, typeaheadLabel;
+import 'item_marks.dart';
 import 'dom_observation.dart'
     show
         agentChoiceConfirm,
@@ -68,7 +69,22 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   web.HTMLElement? get fieldsetControl => observationRoot.currentNode;
   TreeWindow? window;
   final clock = Stopwatch()..start();
+  final marks = ItemMarks();
   TreeController get c => component.controller;
+
+  // The rows an agent's step changes, those of collapsed branches and outside
+  // the rendered window too.
+  Future<AgentItemMarks> readMarks(Set<String> values, String? region) =>
+      marks.read({
+        for (final value in values)
+          if (c.containsItem(value))
+            value: [
+              (
+                element: web.document.getElementById(id(value)),
+                build: () => component.rowBuilder?.call(c.item(value)),
+              ),
+            ],
+      }, region: region);
   String id(String v) => '${component.id}-${Uri.encodeComponent(v)}';
   String labelForSearch(String value) {
     final root = observationRoot.currentNode;
@@ -492,34 +508,40 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   @override
   Component build(BuildContext context) => ControllerView<List<String>>(
     controller: c,
-    bindObservation: (binding, registry) => binding.bind(
-      registry,
-      c,
-      component: 'tree',
-      extraActions: c.observationActions,
-      explainRefusal: c.agentRefusal,
-      items: () => c.observationItems(disabledByAncestor: fieldsetDisabled),
-      renderedItems: renderedItems,
-      stepItems: c.observationChanges,
-      key: 'selected',
-      action: 'setSelected',
-      read: () => c.selected,
-      write: (values) =>
-          values.toSet().length == values.length &&
-          values.every(c.containsItem) &&
-          {...values, ...c.selected}.every(
-            (id) =>
-                values.contains(id) == c.selected.contains(id) ||
-                !c.isDisabled(id),
-          ) &&
-          c.setSelected(values),
-      locked: () => c.disabled || fieldsetDisabled,
-      label: component.label,
-      resolveLabel: () =>
-          observationRootName(observationRoot.currentNode, component.label),
-      resolveSections: () =>
-          nativeObservationSections(observationRoot.currentNode),
-    ),
+    bindObservation: (binding, registry) {
+      if (kIsWeb) {
+        binding.readItemMarks = (values) =>
+            readMarks(values, binding.surroundingConfirm?.call());
+      }
+      binding.bind(
+        registry,
+        c,
+        component: 'tree',
+        extraActions: c.observationActions,
+        explainRefusal: c.agentRefusal,
+        items: () => c.observationItems(disabledByAncestor: fieldsetDisabled),
+        renderedItems: renderedItems,
+        stepItems: c.observationChanges,
+        key: 'selected',
+        action: 'setSelected',
+        read: () => c.selected,
+        write: (values) =>
+            values.toSet().length == values.length &&
+            values.every(c.containsItem) &&
+            {...values, ...c.selected}.every(
+              (id) =>
+                  values.contains(id) == c.selected.contains(id) ||
+                  !c.isDisabled(id),
+            ) &&
+            c.setSelected(values),
+        locked: () => c.disabled || fieldsetDisabled,
+        label: component.label,
+        resolveLabel: () =>
+            observationRootName(observationRoot.currentNode, component.label),
+        resolveSections: () =>
+            nativeObservationSections(observationRoot.currentNode),
+      );
+    },
     builder: () => div(
       key: observationRoot,
       id: component.id,
@@ -535,6 +557,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
         if (c.mode == TreeMode.multiple) 'aria-multiselectable': 'true',
       },
       [
+        marks.copies,
         if (window case final view?)
           SdkVirtualList(
             id: '${component.id}-viewport',

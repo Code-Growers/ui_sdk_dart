@@ -1,10 +1,12 @@
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+import 'item_marks.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'popup_geometry.dart';
 import 'portal.dart';
 import 'disclosure_panel.dart';
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
+import 'primitive.dart' show PrimitiveScopeLookup;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -68,24 +70,56 @@ class SdkTriggerMenu extends StatefulComponent {
   @override
   State<SdkTriggerMenu> createState() => _TriggerMenuState();
 
+  /// The marks of the suggestions an agent chooses. One that completes a
+  /// command's arguments runs that command, so it needs the command's too.
+  Future<AgentItemMarks> readMarks(
+    ItemMarks marks,
+    Set<String> values,
+    String? region,
+  ) {
+    ItemMarkup markup(SelectOption option) => (
+      element: web.document.getElementById(
+        '$id-suggestions-${Uri.encodeComponent(option.value)}',
+      ),
+      build: () => itemBuilder?.call(option, false),
+    );
+    return marks.read({
+      for (final item in controller.items)
+        if (values.contains(item.value))
+          item.value: [
+            markup(item),
+            if (controller.command case final command?)
+              (element: null, build: markup(command).build),
+          ],
+    }, region: region);
+  }
+
   Component _build(
     GlobalNodeKey<web.HTMLElement> root,
     web.HTMLElement? Function() editorNode,
+    ItemMarks marks,
   ) => ControllerView<bool>(
     controller: controller,
     bindObservation: observe
-        ? (binding, registry) => controller.bindObservation(
-            binding,
-            registry,
-            label: label,
-            resolveSections: () => nativeObservationSections(root.currentNode),
-            editorLocked: () =>
-                kIsWeb &&
-                editorNode()?.matches(
-                      ':disabled, [readonly], [aria-readonly=true], [aria-disabled=true], [contenteditable=false]',
-                    ) ==
-                    true,
-          )
+        ? (binding, registry) {
+            if (kIsWeb) {
+              binding.readItemMarks = (values) =>
+                  readMarks(marks, values, binding.surroundingConfirm?.call());
+            }
+            controller.bindObservation(
+              binding,
+              registry,
+              label: label,
+              resolveSections: () =>
+                  nativeObservationSections(root.currentNode),
+              editorLocked: () =>
+                  kIsWeb &&
+                  editorNode()?.matches(
+                        ':disabled, [readonly], [aria-readonly=true], [aria-disabled=true], [contenteditable=false]',
+                      ) ==
+                      true,
+            );
+          }
         : null,
     builder: () {
       final c = controller, listId = '$id-suggestions';
@@ -183,6 +217,7 @@ class SdkTriggerMenu extends StatefulComponent {
           },
         },
         [
+          marks.copies,
           if (editor != null)
             editor({'id': id, 'aria-label': label, ...attributes})
           else if (c.plainText)
@@ -307,6 +342,7 @@ class SdkTriggerMenu extends StatefulComponent {
 
 class _TriggerMenuState extends State<SdkTriggerMenu> {
   final root = GlobalNodeKey<web.HTMLElement>();
+  final marks = ItemMarks();
   void Function()? unbindEmpty;
 
   // The built-in empty row is the menu's empty part while it has a label.
@@ -346,7 +382,19 @@ class _TriggerMenuState extends State<SdkTriggerMenu> {
   }
 
   @override
-  Component build(BuildContext context) => component._build(root, editorNode);
+  Component build(BuildContext context) {
+    // A typed primitive that hosts the menu reads the marks here too.
+    final host = component.observe
+        ? null
+        : triggerMenuPrimitive.maybeOf(context);
+    if (kIsWeb &&
+        host != null &&
+        identical(host.api.controller, component.controller)) {
+      host.readItemMarks = (values) =>
+          component.readMarks(marks, values, host.surroundingConfirm?.call());
+    }
+    return component._build(root, editorNode, marks);
+  }
 }
 
 class _TriggerTextInput extends StatefulComponent {

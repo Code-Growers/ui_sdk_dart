@@ -1388,22 +1388,27 @@ class _ConfirmHost extends State<SdkConfirmHost> {
           description: options?.description,
           closeLabel: options?.cancelLabel ?? 'Cancel',
           initialFocusSelector: '[data-dialog-close]',
-          content: (question) => button(
-            type: ButtonType.button,
-            events: {
-              'click': (event) {
-                if (_staleClick(event)) return;
-                InputSource.run(
-                  event,
-                  () => controller.close(
-                    value: 'confirm',
-                    reason: PopupReason.closePress,
-                  ),
-                );
-              },
-            },
-            [.text(question!.confirmLabel)],
-          ),
+          // Only a person answers it, and only the queue opens it.
+          observe: false,
+          dialogAttributes: const {'data-agent-hidden': ''},
+          content: (question) => question == null
+              ? const Component.fragment([])
+              : button(
+                  type: ButtonType.button,
+                  events: {
+                    'click': (event) {
+                      if (_staleClick(event)) return;
+                      InputSource.run(
+                        event,
+                        () => controller.close(
+                          value: 'confirm',
+                          reason: PopupReason.closePress,
+                        ),
+                      );
+                    },
+                  },
+                  [.text(question.confirmLabel)],
+                ),
         );
       },
     );

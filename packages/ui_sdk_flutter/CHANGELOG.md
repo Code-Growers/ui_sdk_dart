@@ -1,3 +1,12 @@
+## 0.1.0-dev.16
+
+- The new `ToggleItem.confirm` asks a person before an agent presses or releases that toggle. `confirm` also works on combobox options and command items since 0.1.0-dev.15, which its entry left out.
+- Agents can't see, open or answer the dialog of `SdkConfirmHost`. Without a question it shows no button to approve.
+- A double tap on a confirmation doesn't approve the next question.
+- An approved step on a headless text input with `confirm` stops when a modal or another route covered the input while the person decided.
+- Ending a `registerFlutterAgentTools` registration, or registering again, cancels its waiting and running calls.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.18.
+
 ## 0.1.0-dev.15
 
 - `confirm` on select, listbox, menu, tree and trigger menu items asks a person before an agent picks them.

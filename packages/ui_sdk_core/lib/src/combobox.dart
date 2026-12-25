@@ -549,6 +549,17 @@ abstract class SuggestionsController
     }.values;
   }
 
+  Iterable<SelectOption> get _agentOptions => [...?emptyItems, ...options];
+
+  /// The option an agent's step names by its value or its one label.
+  SelectOption? agentOption(String target) {
+    final known = {for (final option in _agentOptions) option.value: option};
+    return known[AgentItem.resolve(
+      known.values.map((option) => option.agentItem),
+      target,
+    )?.value];
+  }
+
   /// What a person must approve for an agent's [step] beside the marks of
   /// [agentItems].
   Iterable<String?> agentConfirms(AgentStep step) => const [];
@@ -1095,6 +1106,14 @@ class ComboboxController extends SuggestionsController {
     _highlight(null);
     notifyListeners();
   }
+
+  // One that a search or the owner took off the list can still be chosen or
+  // held.
+  @override
+  Iterable<SelectOption> get _agentOptions => [
+    ..._selection.options,
+    ...super._agentOptions,
+  ];
 
   /// The marks of the options [step] picks or takes out. An option keeps its
   /// mark after a search or the owner replaced the list it came from.

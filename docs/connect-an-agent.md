@@ -34,15 +34,19 @@ Supply a renderer-appropriate `waitForNextFrame` so the registry can resolve the
 Mark what a person must approve. A marked step runs only when `allow` returns true, and without an `allow` callback it returns `AgentStatus.confirmationRequired`. Steps on anything you don't mark run without asking, unless your `allow` refuses them.
 
 - `confirm` on `SdkButton` and `SdkPrimitive` covers every step on that control. On a checkbox or toggle group it covers the members too, when the group and its members use the same registry.
-- `confirm` on `SelectOption`, `MenuEntry`, `CommandItem`, `TreeItem`, `TriggerOption` and `ToastAction` covers the steps that pick that item or take it out. On a submenu or a group of a menu it covers the entries inside too.
+- `confirm` on `SelectOption`, `MenuEntry`, `CommandItem`, `TreeItem`, `TriggerOption`, `ToggleItem` and `ToastAction` covers the steps that pick that item or take it out. On a submenu or a group of a menu it covers the entries inside too.
 - In Jaspr, `data-agent-confirm` covers the components inside the element it's on, also through a portal. In the attributes a component takes, like `SdkInput.attributes` or `SdkMenu.triggerAttributes`, it covers that component. In the attributes of one accordion section or toolbar button it covers only that item. Its value is the question to show.
 - On a part of a headless `SdkPrimitive`, `data-agent-confirm` covers only an item, as listed below. To cover the whole primitive, set `confirm` on `SdkPrimitive` or put the mark around it.
 
 `destructive` on a `MenuEntry` only changes how the entry looks. Add `confirm` to an entry that a person must approve.
 
-On a single item, `data-agent-confirm` counts in `SdkListbox`, `SdkTree`, `SdkRadioGroup`, `SdkTabs`, `SdkAccordion`, `SdkNavigationMenu`, `SdkToolbar`, their headless listbox, tree, radio group, tabs and accordion, and a native `select`. The options of a select, combobox, menu, command palette or trigger menu aren't on the page while it's closed, so a mark only in their markup isn't read. Use `confirm` in the data there. A toggle in an `SdkToggleGroup` has no mark of its own: mark the group.
+On a single item, `data-agent-confirm` counts in `SdkListbox`, `SdkTree`, `SdkRadioGroup`, `SdkTabs`, `SdkAccordion`, `SdkNavigationMenu`, `SdkToolbar`, `SdkToggleGroup`, `SdkSelect`, `SdkCombobox`, `SdkAutocomplete`, `SdkMenu`, `SdkCommand`, `SdkTriggerMenu` and a native `select`. Of the headless parts, it counts in the listbox, tree, radio group, tabs, accordion, select, combobox, autocomplete, menu and trigger menu, and on or around a toggle of a toggle group.
 
-`allow` gets the control with all marks the step meets in `control.confirm`, and the step as it will run, with an item's value instead of its label and the whole text of a button. When the control or its items change while a person decides, the step stops, and a new mark is asked about too. A label that several items share is refused: name the item by its value.
+A headless navigation menu and a headless command palette don't read the mark of a single item, and a date input has no items to mark. Set `confirm` on the `SdkPrimitive` or put the mark around the component there. In a headless command palette, `confirm` on a `CommandItem` isn't asked for either: a step there only moves the highlight, and agents can't run a command.
+
+The marks of a list that is closed when the step runs count too, and so do those of a tree row that is collapsed or outside the rendered window. The finished components build what they need for that out of sight, so nothing opens. A headless select, combobox, autocomplete, menu or tree opens for a moment and closes again before the browser paints, and the person's focus and scroll position stay. The mark of a headless trigger menu's command is read as it's chosen, and counts for its arguments too. When a mark can't be read, like that of an item your own parts leave out, the step asks a person whether it may run. `confirm` in the data needs no markup, so use it where you can.
+
+`allow` gets the control with all marks the step meets in `control.confirm`, and the step as it will run, with an item's value instead of its label and the whole text of a button. When the control or its items change while a person decides, or a modal covers a marked text field, the step stops, and a new mark is asked about too. A label that several items share is refused: name the item by its value.
 
 Another `act` waits until a person has answered. `stageChanges`, `revert` and the `undoSourceAsync` and `seekAsync` of a history with `allow` wait too, unless your `allow` callback calls them, like to preview the change a person decides on: those run at once. When a step's button starts such an undo, the next step waits for it too. A question of an undo or seek that nobody answers within the registry's `confirmationTimeout` counts as a no and ends it. An event handler of the dialog you show runs outside the callback, so stage there only after the answer. It can still revert what the callback staged.
 
@@ -78,14 +82,18 @@ final unregister = registerTools(
 );
 ```
 
+`unregister` also cancels the calls that still wait or run, so nothing a person approves afterwards runs.
+
 ### Flutter (in-app LLM tools & external MCP)
 
-- **In-app assistant (production)**: pass `AgentToolDispatcher(registry, allow: ...)` directly to your Flutter LLM client's function-calling loop and use `SdkConfirmHost` for user approval.
+- **In-app assistant (production)**: pass `AgentToolDispatcher(registry, allow: ...)` directly to your Flutter LLM client's function-calling loop and use `SdkConfirmHost` for user approval. Agents can't see, open or answer its dialog, and a press within half a second of an approval doesn't approve the next question.
 - **External MCP client (dev / QA / desktop)**: register the Dart VM Service extensions once when your app mounts:
 
 ```dart
 final unregister = registerFlutterAgentTools(registry);
 ```
+
+`unregister`, or registering again, also cancels the calls that still wait or run. For a transport of your own, `AgentToolRegistration` does the same: pass calls to `call` and finish with `end`.
 
 Then point any MCP client (OpenCode, Claude Code, Cursor, etc.) at the bundled stdio MCP bridge using the Flutter app's VM Service URI:
 

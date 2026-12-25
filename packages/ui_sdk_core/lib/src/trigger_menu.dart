@@ -475,6 +475,10 @@ class TriggerMenuController with ControllerNotifications {
   bool _continued = false, _writing = false;
   String _prefix = '';
   Map<String, String> _arguments = {};
+
+  /// The command whose arguments the menu lists now, or null while it lists
+  /// commands.
+  TriggerOption? get command => _command;
   TriggerArgument? get argument => _command?.arguments[_argIndex];
   String? get hint => argument?.hint ?? argument?.name;
   void _clearLevel() {

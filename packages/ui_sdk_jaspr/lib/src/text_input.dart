@@ -2,7 +2,7 @@ import 'client_render.dart';
 import 'dom_observation.dart' show sensitiveObservationInput;
 import 'input_source.dart';
 import 'input_event.dart';
-import 'primitive.dart' show SdkObservationScope;
+import 'primitive.dart' show SdkObservationScope, stopMarkedBehindModal;
 import 'controller_view.dart';
 import 'fieldset_state.dart';
 import 'textarea_size.dart';
@@ -130,6 +130,9 @@ class _InputState extends State<SdkInput> {
       placement: observation,
       anchor: () => editorKey.currentNode,
     );
+    if (kIsWeb) {
+      stopMarkedBehindModal(observation, () => editorKey.currentNode);
+    }
     observe();
   }
 

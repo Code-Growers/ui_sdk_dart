@@ -938,18 +938,22 @@ class _ConfirmHost extends State<SdkConfirmHost> {
         final options = controller.payload;
         return SdkDialog<ConfirmOptions, String>(
           controller: controller,
+          // Only a person answers it, and only the queue opens it.
+          observe: false,
           frame: widget.frame,
           title: options?.title ?? '',
           description: options?.description,
           closeLabel: options?.cancelLabel ?? 'Cancel',
-          content: (question) => SdkActionControl(
-            button: true,
-            activate: () => controller.close(
-              value: 'confirm',
-              reason: PopupReason.closePress,
-            ),
-            child: Text(question!.confirmLabel),
-          ),
+          content: (question) => question == null
+              ? const SizedBox.shrink()
+              : SdkActionControl(
+                  button: true,
+                  activate: () => controller.close(
+                    value: 'confirm',
+                    reason: PopupReason.closePress,
+                  ),
+                  child: Text(question.confirmLabel),
+                ),
         );
       },
     );

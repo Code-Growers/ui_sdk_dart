@@ -580,6 +580,10 @@ abstract interface class ObservationPosition
   Object get tree;
 }
 
+/// The items whose marks a page could read, with those marks, and the values
+/// of the ones it couldn't. A step on an unread one needs a person.
+typedef AgentItemMarks = ({Iterable<AgentItem> items, Set<String> unread});
+
 /// Lets a renderer supply the current position of a mounted binding.
 mixin ObservationPlacement {
   ObservationPosition? Function()? resolvePosition;
@@ -621,6 +625,11 @@ mixin ObservationPlacement {
   /// like an option inside `data-agent-confirm`, or null when it renders
   /// none of its own.
   Iterable<AgentItem>? Function()? renderedItemMarks;
+
+  /// Reads the marks in the markup of the items a step changes, by value,
+  /// before a person is asked about it. The page may render none of them
+  /// now, like the options of a closed list or the rows of a collapsed branch.
+  Future<AgentItemMarks> Function(Set<String> values)? readItemMarks;
 
   /// What the component's error parts say, like a field's.
   Iterable<String> Function()? renderedErrors;
@@ -816,6 +825,7 @@ class ObservationRegistry {
           .._readers = reads
           .._refusalReason = explainRefusal
           .._surroundingConfirm = (() => placement?.surroundingConfirm?.call())
+          .._readItemMarks = (() => placement?.readItemMarks)
           .._resolveConfirm = resolveConfirm
           .._stepConfirms = stepConfirms
           .._stepItems = stepItems
@@ -1134,7 +1144,8 @@ class ObservationRegistry {
   }) {
     final list = steps.toList();
     if (cancel == null) return _serial(() => _act(list, allow: allow));
-    final stop = Completer<void>();
+    // Heard at once, so a step that ends its own call is the last to run.
+    final stop = Completer<void>.sync();
     final settled = Completer<AgentResult>();
     var started = false;
     void cancelled() {
@@ -1171,9 +1182,8 @@ class ObservationRegistry {
         : '${steps.first.action} on ${steps.first.ref} was cancelled.',
   );
 
-  /// The cancel of the running [act], which a step waiting on `allow` races.
-  Future<void>? _callCancel;
-  bool _callCancelled = false;
+  /// The running [act], whose cancel a step waiting on `allow` races.
+  _Look? _call;
 
   /// Like [query], and reads what closed places hold too: each closed tab,
   /// section, page and collapsible opens in turn, asking [allow] first, and
@@ -1213,8 +1223,9 @@ class ObservationRegistry {
     }
     return _serial(() {
       // What the last call left behind isn't this one's.
-      _callCancel = null;
+      _call = null;
       _looked.clear();
+      _itemMarks.clear();
       return run();
     });
   }
@@ -1231,14 +1242,13 @@ class ObservationRegistry {
   /// The work they started that hasn't ended.
   Future<void>? _begun;
 
-  /// Waits for that work, or until [cancel] ends the call. Whether the call
+  /// Waits for that work, or until its cancel ends the [call]. Whether the call
   /// goes on.
-  Future<bool> _othersDone(Future<void>? cancel) async {
-    bool cancelled() => _callCancelled && identical(_callCancel, cancel);
-    while (_begun != null && !cancelled()) {
-      await Future.any([_begun!, ?cancel]);
+  Future<bool> _othersDone(_Look call) async {
+    while (_begun != null && !call.cancelled) {
+      await Future.any([_begun!, ?call.cancel]);
     }
-    return !cancelled();
+    return !call.cancelled;
   }
 
   Future<T> _asStep<T>(FutureOr<T> Function() run) async {
@@ -1281,6 +1291,21 @@ class ObservationRegistry {
     FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
     Future<void>? cancel,
   }) async {
+    // What an `allow` callback starts runs inside another call.
+    final outer = _call;
+    final look = _call = _Look(allow, cancel);
+    try {
+      return await _run(steps, look, allow: allow);
+    } finally {
+      _call = outer;
+    }
+  }
+
+  Future<AgentResult> _run(
+    List<AgentStep> steps,
+    _Look look, {
+    FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
+  }) async {
     // A step without a ref or an action fails before any step runs.
     for (final (index, step) in steps.indexed) {
       if (step.ref.trim().isEmpty) {
@@ -1303,12 +1328,6 @@ class ObservationRegistry {
       }
     }
     var completed = 0;
-    final look = _Look(allow, cancel);
-    _callCancel = cancel;
-    _callCancelled = false;
-    cancel?.then<void>((_) {
-      if (identical(_callCancel, cancel)) _callCancelled = true;
-    });
     final appeared = <AgentComponent>[], gone = <AgentComponent>[];
     final reports = <AgentStepReport>[];
     final touched = <String>{};
@@ -1339,9 +1358,9 @@ class ObservationRegistry {
         AgentStatus.cancelled,
         '${step.action} on ${step.ref} was cancelled.',
       );
-      if (_callCancelled && identical(_callCancel, cancel)) return cancelled();
+      if (look.cancelled) return cancelled();
       // An undo that the step before started can wait for a person.
-      if (_begun != null && !await _othersDone(cancel)) return cancelled();
+      if (_begun != null && !await _othersDone(look)) return cancelled();
       var declared = false;
       if (_paths[step.ref] case final paths? when _canReveal(step.ref)) {
         declared = true;
@@ -1356,7 +1375,7 @@ class ObservationRegistry {
           );
           if (status != AgentStatus.completed) return result(status);
           await reveal.settled?.call();
-          if (_begun != null && !await _othersDone(cancel)) return cancelled();
+          if (_begun != null && !await _othersDone(look)) return cancelled();
         }
         if (!paths.contains(reveal)) return result(AgentStatus.unavailable);
       }
@@ -1367,6 +1386,7 @@ class ObservationRegistry {
       _stepWas = null;
       _guessed = false;
       _looked.clear();
+      _itemMarks.clear();
       // A click is a press.
       if (step.action == 'click') {
         step = AgentStep(step.ref, 'press', step.arguments);
@@ -1859,9 +1879,19 @@ class ObservationRegistry {
       if (decision is Future<bool>) {
         final timeout = confirmationTimeout;
         try {
-          allowed = await (timeout == null
-              ? decision
-              : decision.timeout(timeout));
+          final answer = timeout == null ? decision : decision.timeout(timeout);
+          allowed = await switch (look.cancel) {
+            null => answer,
+            final stop => Future.any([
+              answer,
+              stop.then<bool>((_) => throw const _Cancelled()),
+            ]),
+          };
+        } on _Cancelled {
+          throw _LookStopped(
+            AgentStatus.cancelled,
+            '${step.action} on ${step.ref} was cancelled.',
+          );
         } on TimeoutException {
           throw _LookStopped(
             AgentStatus.confirmationTimedOut,
@@ -1876,7 +1906,7 @@ class ObservationRegistry {
         allowed = decision;
       }
       // The page can change while `allow` waits on a person.
-      if (!allowed) return null;
+      if (!allowed || look.cancelled) return null;
       holder = _holderOf(place);
       if (holder == null || closed(holder) == null || marked(holder)) {
         return null;
@@ -2348,6 +2378,21 @@ class ObservationRegistry {
   /// The items a closed list showed while a step opened it, by component.
   final _looked = <ObservedControl, List<AgentItem>>{};
 
+  /// The marks read for the items the step that runs changes.
+  final _itemMarks = <ObservedControl, AgentItemMarks>{};
+
+  /// Reads the marks in the markup of the items [step] changes. Whether there
+  /// were any to read.
+  Future<bool> _readMarks(ObservedControl control, AgentStep step) async {
+    final read = control._readItemMarks?.call();
+    final values = read == null ? const <String>{} : control._changed(step);
+    if (values.isEmpty) return false;
+    _itemMarks[control] = await read!(values);
+    return true;
+  }
+
+  bool get _cancelledNow => _call?.cancelled == true;
+
   /// Whether the step that failed named something the page doesn't have.
   bool _guessed = false;
 
@@ -2387,7 +2432,7 @@ class ObservationRegistry {
     final timeout = confirmationTimeout;
     var waiting = timeout == null ? decision : decision.timeout(timeout);
     // The call's cancel ends a step waiting on a person.
-    if (_callCancel case final stop?) {
+    if (_call?.cancel case final stop?) {
       waiting = Future.any([
         waiting,
         stop.then<bool>((_) => throw const _Cancelled()),
@@ -2420,7 +2465,7 @@ class ObservationRegistry {
     };
     if (named.isEmpty) return const [];
     return [
-      for (final (:item, :marks) in _markedItems(control))
+      for (final (:item, :marks) in _markedItems(control, read: false))
         if (named.contains(item.value)) item._withConfirm(_joined(marks)),
     ];
   }
@@ -2598,10 +2643,10 @@ class ObservationRegistry {
           allow,
           approved,
         );
+        if (refused != null) return refused;
+        if (control._readsMarks) await _readMarks(control, step);
         final changed =
-            refused ??
-            await _changedSince(control, step, target) ??
-            still?.call();
+            await _changedSince(control, step, target) ?? still?.call();
         if (changed != null) return changed;
         // What was marked meanwhile wasn't approved.
         if (approved.covers(step, marks())) return null;
@@ -2755,10 +2800,12 @@ class ObservationRegistry {
   }
 
   /// The items a component's data lists and its page shows, with the marks
-  /// and disabled state both give them.
+  /// and disabled state both give them, and with [read] the marks read for
+  /// the step too.
   List<({AgentItem item, Set<String> marks})> _markedItems(
-    ObservedControl control,
-  ) {
+    ObservedControl control, {
+    bool read = true,
+  }) {
     final byValue = <String, ({AgentItem item, Set<String> marks})>{};
     for (final item in [
       ...?control._items?.call(),
@@ -2777,6 +2824,31 @@ class ObservationRegistry {
               ),
               marks: {...known.marks, ?item.confirm},
             );
+    }
+    if (_itemMarks[control] case (:final items, :final unread)? when read) {
+      void add(String value, String label, String? mark) {
+        final known = byValue[value];
+        byValue[value] = (
+          item: known?.item ?? AgentItem(value, label),
+          marks: {...?known?.marks, ?mark},
+        );
+      }
+
+      for (final item in items) {
+        add(item.value, item.label, item.confirm);
+      }
+      for (final value in unread) {
+        final label = byValue[value]?.item.label ?? '';
+        add(
+          value,
+          label,
+          // Which items a private component has is never said.
+          control.secret
+              ? "Whether an item needs approval can't be read"
+              : 'Whether "${label.isEmpty ? value : label}" needs approval '
+                    "can't be read",
+        );
+      }
     }
     return [...byValue.values];
   }
@@ -3153,6 +3225,16 @@ class ObservationRegistry {
       _stepMessage = message;
       return AgentStatus.refused;
     }
+    final target = _target(control, step);
+    if (control._readsMarks && await _readMarks(control, step)) {
+      if (await _changedSince(control, step, target) case final changed?) {
+        return changed;
+      }
+      if (blocked() case final message?) {
+        _stepMessage = message;
+        return AgentStatus.refused;
+      }
+    }
     // Replacing or clearing a value asks about the items it takes out too,
     // so dropping a marked choice needs a person just as adding it does.
     final asking = _approve(
@@ -3176,6 +3258,10 @@ class ObservationRegistry {
     );
     final refused = asking is Future<AgentStatus?> ? await asking : asking;
     if (refused != null) return refused;
+    if (_cancelledNow) {
+      _stepMessage = '${step.action} on ${control.ref} was cancelled.';
+      return AgentStatus.cancelled;
+    }
     final method = control._mounted ? control._methods[step.action] : null;
     if (method == null) return AgentStatus.unavailable;
     if (before?.call(control) == false) return AgentStatus.refused;
@@ -3524,6 +3610,11 @@ class ObservationRegistry {
       if (opened) await close();
       return refused;
     }
+    if (_cancelledNow) {
+      if (opened) await close();
+      _stepMessage = '${step.action} on ${control.ref} was cancelled.';
+      return AgentStatus.cancelled;
+    }
     final pressed = 'Pressed "${now.text}"';
     await withChangeSource(
       ChangeSource.agent,
@@ -3576,13 +3667,14 @@ typedef _Capture = ({
 
 /// One look's progress: what each closed place it opened holds, by path.
 class _Look {
-  _Look(this.allow, Future<void>? cancel) {
+  _Look(this.allow, this.cancel) {
     cancel?.then<void>(
       (_) => cancelled = true,
       onError: (Object _) => cancelled = true,
     );
   }
   final FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow;
+  final Future<void>? cancel;
   bool cancelled = false, surveyed = false, partial = false;
   final held = <String, List<String>>{};
   final paged = <String>{};
@@ -3701,12 +3793,16 @@ class ObservedControl {
   Iterable<AgentText>? Function()? _text;
   Iterable<String>? Function()? _errors;
   Object? Function()? _ownButton, _trigger;
+  Future<AgentItemMarks> Function(Set<String>)? Function()? _readItemMarks;
   void Function()? _commit;
   AgentRefusalReason? _refusalReason;
 
   /// Reads what its state holds in another form, by the key a set step names,
   /// like a cropper's `zoom`.
   Map<String, Object? Function()> Function()? _readers;
+
+  /// Whether its page reads marks that the items it renders now lack.
+  bool get _readsMarks => _readItemMarks?.call() != null;
 
   /// Whether it says which items its page renders now.
   bool get _rendersItems => _renderedItems?.call() != null;
@@ -4064,13 +4160,43 @@ class ObservedControl {
     ...?_stepConfirms?.call(step),
   ]);
 
+  /// Whether [step] is on the component's items. Text a person types isn't
+  /// one, even when it reads like one.
+  bool _onItems(AgentStep step) =>
+      (_items != null || _rendersItems) &&
+      !const {'setQuery', 'search', 'insert', 'setOpen'}.contains(step.action);
+
+  /// What [step] names, takes out or changes beside that.
+  Set<String> _named(AgentStep step) => {
+    for (final argument in step.arguments)
+      ...ObservationRegistry._chosenOf(argument),
+    ..._heldBy(step),
+    ...?_stepItems?.call(step),
+  };
+
+  /// The values of the items whose marks [_itemConfirms] needs for [step].
+  Set<String> _changed(AgentStep step) {
+    if (!_onItems(step)) return const {};
+    final items = [...?_items?.call(), ...?_renderedItems?.call()];
+    if (secret ? step.action == 'setValue' : step.action.endsWith('All')) {
+      return {for (final item in items) item.value};
+    }
+    if (secret) return const {};
+    final named = _named(step);
+    if (named.isEmpty) return const {};
+    final folded = named.map(_foldAgentText).toSet();
+    final labeled = {
+      for (final item in items)
+        if (item.label.isNotEmpty &&
+            folded.contains(_foldAgentText(item.label)))
+          item.value,
+    };
+    return {...named, ...labeled};
+  }
+
   Iterable<String> _itemConfirms(AgentStep step) {
     final action = step.action;
-    if (_items == null && !_rendersItems ||
-        // Text a person types isn't an item, even when it reads like one.
-        const {'setQuery', 'search', 'insert', 'setOpen'}.contains(action)) {
-      return const [];
-    }
+    if (!_onItems(step)) return const [];
     final items = _registry._markedItems(this);
     if (secret) {
       // Which of its items a private group holds is never said, so replacing
@@ -4080,12 +4206,7 @@ class ObservedControl {
           : const [];
     }
     if (action.endsWith('All')) return items.expand((entry) => entry.marks);
-    final named = {
-      for (final argument in step.arguments)
-        ...ObservationRegistry._chosenOf(argument),
-      ..._heldBy(step),
-      ...?_stepItems?.call(step),
-    };
+    final named = _named(step);
     if (named.isEmpty) return const [];
     final folded = named.map(_foldAgentText).toSet();
     return [
@@ -4423,6 +4544,7 @@ class SdkHistory with ControllerNotifications {
       [value],
     );
     final approved = _Approved(), target = registry._target(control, step);
+    if (control._readsMarks) await registry._readMarks(control, step);
     final marks = control._marksFor(step);
     final snapshot = control._snapshot()._withConfirm(
       ObservationRegistry._joined(marks),
@@ -4436,7 +4558,9 @@ class SdkHistory with ControllerNotifications {
         : await decision;
     if (allowed != true || _disposed) return allowed == null ? null : false;
     approved.add(step, marks);
-    return identical(registry.lookup(change.ref), control) &&
+    if (control._readsMarks) await registry._readMarks(control, step);
+    return !_disposed &&
+        identical(registry.lookup(change.ref), control) &&
         registry._target(control, step) == target &&
         approved.covers(step, control._marksFor(step));
   }

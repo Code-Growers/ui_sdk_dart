@@ -210,6 +210,17 @@ class DialogLayer {
     return top == null || top.contains(anchor) || isPersistent(anchor);
   }
 
+  /// Whether an open modal dialog covers [node], also one the browser alone
+  /// holds the page behind.
+  static bool covers(web.Element node) {
+    if (!allowsInteraction(node)) return true;
+    final modals = web.document.querySelectorAll('dialog:modal');
+    for (var i = 0; i < modals.length; i++) {
+      if (modals.item(i)!.contains(node)) return false;
+    }
+    return modals.length > 0 && !isPersistent(node);
+  }
+
   static bool isPersistent(web.EventTarget? target) {
     if (target == null || !target.isA<web.Element>()) return false;
     final element = target as web.Element;

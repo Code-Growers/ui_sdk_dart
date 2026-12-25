@@ -33,7 +33,8 @@ _ModelContext? _findModelContext() {
 
 /// Registers [registry]'s `act`, `query`, and `snapshot` tools with the
 /// browser's WebMCP (`document.modelContext` / `navigator.modelContext`) when
-/// available, and returns a disposer that unregisters them.
+/// available, and returns a disposer that unregisters them and cancels their
+/// queued and running calls.
 ///
 /// Because a browser agent is external to the application, [allow] is required
 /// to approve each step (including steps marked with `confirm`).
@@ -43,16 +44,18 @@ void Function() registerTools(
 }) {
   final context = _findModelContext();
   if (context == null) return () {};
-  final dispatcher = AgentToolDispatcher(registry, allow: allow);
+  final registration = AgentToolRegistration(registry, allow: allow);
   final controller = web.AbortController();
   final options = JSObject()..['signal'] = controller.signal;
 
-  for (final tool in dispatcher.tools) {
+  for (final tool in agentTools) {
     final descriptor = tool.toJson().jsify()! as JSObject;
     descriptor['execute'] = ((JSAny? rawInput, [JSAny? rawContext]) {
       final input = _decodeInput(rawInput);
-      final cancel = _abortFuture(rawContext);
-      return _execute(dispatcher, tool.name, input, cancel).toJS;
+      return registration
+          .call(tool.name, input, (cancel) => _onAbort(rawContext, cancel))
+          .then((result) => result.jsify())
+          .toJS;
     }).toJS;
 
     final promise = context.registerTool(descriptor, options);
@@ -71,17 +74,10 @@ void Function() registerTools(
       }),
     );
   }
-  return () => controller.abort();
-}
-
-Future<JSAny?> _execute(
-  AgentToolDispatcher dispatcher,
-  String name,
-  Map<String, Object?> input,
-  Future<void>? cancel,
-) async {
-  final result = await dispatcher.call(name, input, null, cancel);
-  return result.jsify();
+  return () {
+    registration.end();
+    controller.abort();
+  };
 }
 
 Map<String, Object?> _decodeInput(JSAny? raw) {
@@ -92,20 +88,19 @@ Map<String, Object?> _decodeInput(JSAny? raw) {
   return const {};
 }
 
-Future<void>? _abortFuture(JSAny? rawContext) {
-  if (rawContext == null || !rawContext.isA<JSObject>()) return null;
-  final ctx = rawContext as _ToolContext;
-  final signal = ctx.signal;
-  if (signal == null) return null;
-  if (signal.aborted) return Future<void>.value();
-  final completer = Completer<void>();
-  late final JSFunction onAbort;
-  onAbort = (() {
-    if (!completer.isCompleted) completer.complete();
-    signal.removeEventListener('abort', onAbort);
-  }).toJS;
+/// Calls [cancel] when the browser aborts this one call. Returns what stops
+/// listening.
+void Function() _onAbort(JSAny? rawContext, void Function() cancel) {
+  if (rawContext == null || !rawContext.isA<JSObject>()) return () {};
+  final signal = (rawContext as _ToolContext).signal;
+  if (signal == null) return () {};
+  if (signal.aborted) {
+    cancel();
+    return () {};
+  }
+  final onAbort = cancel.toJS;
   signal.addEventListener('abort', onAbort);
-  return completer.future;
+  return () => signal.removeEventListener('abort', onAbort);
 }
 
 String? _errorName(Object error) {

@@ -241,10 +241,29 @@ class ToggleGroupApi {
   String? get agentConfirm => _context.observationConfirm;
 
   /// What the toggles for [key] need approved.
-  Iterable<String> _confirmsOf(String key) => [
+  Iterable<String> _confirmsOf(String key) => {
+    for (final item in controller.items)
+      if (item.value == key) ?item.confirm,
     for (final member in _members)
-      if (member._item.value == key) ?member._confirm?.call(),
-  ];
+      if (member._item.value == key) ...[
+        ?member._item.confirm,
+        ?member._confirm?.call(),
+      ],
+  };
+
+  /// What the toggles a [step] on the group presses or releases need approved,
+  /// when [_choices] leaves them out, like a hidden one. A private group's
+  /// items aren't asked about by name, so it counts all of them here.
+  Iterable<String> _stepConfirms(AgentStep step) {
+    final listed = {
+      if (!secret)
+        for (final item in _choices()) item.value,
+    };
+    return [
+      for (final key in controller._agentChanges(step, secret: secret))
+        if (!listed.contains(key)) ..._confirmsOf(key),
+    ];
+  }
 
   /// What a press of the toggle for [key] needs approved. In a single group it
   /// releases the pressed one too.
@@ -370,6 +389,7 @@ final toggleGroupPrimitive =
               itemDisabled: api._blockedItems().contains,
             ),
       agentItems: (_, api) => api._choices(),
+      agentStepConfirms: (api, step) => api._stepConfirms(step),
       agentReads: (api) => {'multiple': () => api.controller.multiple},
       secretOptions: (options) => options.controller?.secret == true,
       canReplaceSecretSelection: (api) =>

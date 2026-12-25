@@ -2185,6 +2185,57 @@ void main() {
     expect(await second, false);
   });
 
+  testClient('a confirmation is out of an agent\'s reach, and a quick second '
+      'press leaves the next question open', (tester) async {
+    final registry = ObservationRegistry();
+    final queue = ConfirmQueue<ConfirmOptions>();
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: SdkConfirmHost(id: 'questions', queue: queue, child: span([])),
+      ),
+    );
+    await pumpEventQueue();
+    expect(registry.snapshot(), isEmpty);
+    // Opened without a question, it has nothing to approve.
+    unawaited(queue.controller.open());
+    await pumpEventQueue();
+    final dialog =
+        web.document.getElementById('questions') as web.HTMLDialogElement;
+    Iterable<web.HTMLElement> confirms() {
+      final found = dialog.querySelectorAll('button:not([data-dialog-close])');
+      return [
+        for (var i = 0; i < found.length; i++) found.item(i) as web.HTMLElement,
+      ];
+    }
+
+    expect(confirms(), isEmpty);
+    queue.controller.close();
+    await pumpEventQueue();
+
+    final first = queue(const ConfirmOptions('Archive?'));
+    bool? answer;
+    unawaited(
+      queue(const ConfirmOptions('Delete?')).then((value) => answer = value),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await pumpEventQueue();
+    expect(registry.snapshot(), isEmpty);
+    expect(registry.query(text: 'Continue'), isEmpty);
+    // Two taps each report one click.
+    confirms().single.click();
+    expect(await first, true);
+    await pumpEventQueue();
+    expect(dialog.textContent, contains('Delete?'));
+    confirms().single.click();
+    await pumpEventQueue();
+    expect(answer, isNull);
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    confirms().single.click();
+    await pumpEventQueue();
+    expect(answer, true);
+  });
+
   testClient('a double click on a confirmation answers only that question', (
     tester,
   ) async {
@@ -2233,6 +2284,8 @@ void main() {
     expect(dialog.textContent, contains('Delete?'));
     await click(2);
     expect(answer, isNull);
+    // A press of its own comes after the person saw the new question.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
     expect(dialog.textContent, contains('Delete?'));
     await click(1);
     expect(answer, true);

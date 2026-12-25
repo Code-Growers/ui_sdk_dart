@@ -170,6 +170,10 @@ class InputObservationBinding with ObservationPlacement {
       resolveSecret: () => isInSecretScope() || _resolveSecret?.call() == true,
       hidden: isInHiddenScope,
       resolveConfirm: () => surroundingConfirm?.call(),
+      // What a person must approve stops at what covers it meanwhile.
+      inert: () =>
+          surroundingConfirm?.call() != null &&
+          surroundingInert?.call() == true,
       resolvePlaceholder: () => _resolvePlaceholder?.call(),
       read: () => {'value': controller.value},
       actions: () => _locked?.call() == true

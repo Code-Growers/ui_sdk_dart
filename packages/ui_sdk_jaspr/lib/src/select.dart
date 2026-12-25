@@ -8,6 +8,7 @@ import 'popup_focus_target.dart';
 import 'select_scroll_arrow.dart';
 import 'part_styles.dart';
 import 'dom_observation.dart' show nativeObservationSections;
+import 'item_marks.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart'
     show canUsePopupTrigger, elementInTree, pageLocale, typeaheadLabel;
@@ -122,6 +123,26 @@ class SdkSelect extends StatefulComponent {
 class _SelectState extends State<SdkSelect> {
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final observation = ValueObservationBinding<List<String>>();
+  final marks = ItemMarks();
+
+  // The options an agent's step picks or takes out, on the page or not.
+  Future<AgentItemMarks> readMarks(Set<String> values, String? region) {
+    final c = component.controller;
+    return marks.read({
+      for (final option in c.formOptions)
+        if (values.contains(option.value))
+          option.value: [
+            (
+              element: web.document.getElementById(optionId(option.value)),
+              build: () => component.optionBuilder?.call(
+                option,
+                false,
+                c.isSelected(option.value),
+              ),
+            ),
+          ],
+    }, region: region);
+  }
 
   final returnPath = PopupReturnPath();
   String? valueLocale;
@@ -652,6 +673,17 @@ class _SelectState extends State<SdkSelect> {
         (value) => web.document.getElementById(optionId(value)),
       );
     }
+    if (kIsWeb) {
+      // A typed primitive that hosts the select reads the marks here too.
+      final host = component.observe ? null : selectPrimitive.maybeOf(context);
+      final ObservationPlacement? reader = component.observe
+          ? observation
+          : host != null && identical(host.api.controller, m)
+          ? host
+          : null;
+      reader?.readItemMarks = (values) =>
+          readMarks(values, reader.surroundingConfirm?.call());
+    }
     observation.bind(
       component.observe
           ? SdkObservationScope.of(context, placement: observation)
@@ -702,6 +734,7 @@ class _SelectState extends State<SdkSelect> {
       id: id,
       attributes: {'data-sdk-select': ''},
       [
+        marks.copies,
         if (component.name != null ||
             c.required ||
             component.form != null ||

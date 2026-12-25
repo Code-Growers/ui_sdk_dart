@@ -557,22 +557,30 @@ class SdkMenuController with ControllerNotifications {
   /// own mark, those of the submenus and groups it is in, and that of the
   /// checked radio item it takes the place of.
   String? agentConfirm(String id) {
-    Set<String>? marks(List<MenuEntry> level) {
+    final found = {for (final entry in agentPressed(id)) ?entry.confirm};
+    return found.isEmpty ? null : found.join('; ');
+  }
+
+  /// The entries whose marks a press of the entry [id] needs: itself, the
+  /// submenus and groups it is in, and the checked radio item it replaces.
+  List<MenuEntry> agentPressed(String id) {
+    List<MenuEntry>? path(List<MenuEntry> level) {
       for (final entry in level) {
-        final inner = entry.id == id ? const <String>{} : marks(entry.children);
-        if (inner != null) return {?entry.confirm, ...inner};
+        final inner = entry.id == id
+            ? const <MenuEntry>[]
+            : path(entry.children);
+        if (inner != null) return [entry, ...inner];
       }
       return null;
     }
 
     final group = _radioGroups[id];
-    final found = {
-      ...?marks(entries),
+    return [
+      ...?path(entries),
       if (group != null)
         for (final entry in _byId.values)
-          if (_radioGroups[entry.id] == group && checked(entry)) ?entry.confirm,
-    };
-    return found.isEmpty ? null : found.join('; ');
+          if (_radioGroups[entry.id] == group && checked(entry)) entry,
+    ];
   }
 
   List<MenuEntry> _rows(List<MenuEntry> level) {

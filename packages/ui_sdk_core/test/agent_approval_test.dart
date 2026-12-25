@@ -1188,4 +1188,125 @@ void main() {
       });
     }
   });
+
+  group('marks the page reads for a step', () {
+    late SelectController select;
+    late Map<String, String?> marks;
+    late List<Set<String>> reads;
+    late ValueObservationBinding<List<String>> plan;
+    setUp(() {
+      select = SelectController(const [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Beta'),
+        SelectOption('c', 'Gamma'),
+      ]);
+      marks = {'a': null, 'b': 'Costs more', 'c': null};
+      reads = [];
+      plan = binding<List<String>>()
+        ..readItemMarks = (values) async {
+          reads.add(values);
+          return (
+            items: [
+              for (final value in values)
+                if (marks.containsKey(value))
+                  AgentItem(value, '', confirm: marks[value]),
+            ],
+            unread: values.difference(marks.keys.toSet()),
+          );
+        };
+      plan.bind(
+        registry,
+        select,
+        component: 'select',
+        key: 'value',
+        action: 'setValue',
+        label: 'Plan',
+        items: () => select.formOptions.map((option) => option.agentItem),
+        read: () => select.selectedValues,
+        write: select.setValues,
+        locked: () => false,
+        extraActions: select.observationActions,
+      );
+    });
+
+    test('count for what it picks and takes out', () async {
+      expect(await act('Plan', 'setValue', ['Beta']), needs);
+      expect(await act('Plan', 'setValue', ['a']), AgentStatus.completed);
+      select.setValues(['b']);
+      expect(await act('Plan', 'clear'), needs);
+      expect(await act('Plan', 'setValue', ['a']), needs);
+      expect(select.selected, 'b');
+      final (status, seen) = await approved(AgentStep('Plan', 'clear'));
+      expect(status, AgentStatus.completed);
+      expect(seen.single.$1, 'Costs more');
+      // A step on no item reads none.
+      reads.clear();
+      expect(await act('Plan', 'setOpen', [true]), AgentStatus.completed);
+      expect(reads, isEmpty);
+    });
+
+    test('need a person when they can not be read', () async {
+      marks.remove('c');
+      expect(await act('Plan', 'setValue', ['c']), needs);
+      expect(await act('Plan', 'setValue', ['a']), AgentStatus.completed);
+      final (status, seen) = await approved(
+        AgentStep('Plan', 'setValue', ['c']),
+      );
+      expect(status, AgentStatus.completed);
+      expect(seen.single.$1, 'Whether "Gamma" needs approval can\'t be read');
+    });
+
+    test('are asked again when one comes while a person decides', () async {
+      final asked = <String?>[];
+      final result = await registry.act(
+        [
+          AgentStep('Plan', 'setValue', ['a']),
+        ],
+        allow: (control, _) {
+          asked.add(control.confirm);
+          marks['a'] = 'New';
+          return asked.length == 1;
+        },
+      );
+      expect(result.status, AgentStatus.refused);
+      expect(asked, [null, 'New']);
+      expect(select.selected, null);
+    });
+
+    test('count for an undo', () async {
+      final asked = <String?>[];
+      final history = SdkHistory(
+        registry,
+        allow: (control, _) {
+          asked.add(control.confirm);
+          return true;
+        },
+      );
+      addTearDown(history.dispose);
+      withChangeSource(ChangeSource.agent, () => select.setValues(['b']));
+      expect(await history.undoSourceAsync(ChangeSource.agent), isEmpty);
+      expect(asked, ['Costs more']);
+      expect(select.selected, null);
+    });
+  });
+
+  test(
+    'a private toggle group asks for every mark when it is replaced',
+    () async {
+      final group = ToggleGroupController(const [
+        ToggleItem('a', 'Alpha'),
+        ToggleItem('b', 'Beta', confirm: 'Shares it'),
+      ], secret: true);
+      group.bindObservation(binding(), registry, label: 'Mode');
+      final mode = registry.snapshot().single.ref;
+      // Which one it holds is never said, so either may be taken out.
+      expect(
+        await act(mode, 'setValue', [
+          ['a'],
+        ]),
+        needs,
+      );
+      expect(group.value, isEmpty);
+    },
+  );
 }

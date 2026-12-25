@@ -338,6 +338,8 @@ class NavigationMenuController with ControllerNotifications {
       },
       write: setValue,
       locked: () => false,
+      // Closing takes out the open panel, like setValue(null).
+      stepItems: (step) => step.action == 'close' ? [?value] : const [],
       extraActions: () => {
         'close': agentCommand(() => value, () => setValue(null)),
       },

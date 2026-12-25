@@ -9,6 +9,7 @@ import 'package:universal_web/js_interop.dart';
 import 'accordion_observation.dart';
 import 'list_option_reveal.dart';
 import 'dev_events.dart';
+import 'dialog_layer.dart' show DialogLayer;
 import 'dom_part.dart';
 import 'hidden_options.dart';
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
@@ -17,7 +18,13 @@ import 'textarea_size.dart' show MeasuredTextarea;
 import 'text_input.dart' show readBackDefault;
 import 'fieldset_state.dart' show ancestorFieldsets, disabledByFieldset;
 import 'dom_tree.dart'
-    show DomObservationPosition, composedClosest, hasTreeFocus, pageLocale;
+    show
+        DomObservationPosition,
+        composedClosest,
+        composedParent,
+        deepFocusedElement,
+        hasTreeFocus,
+        pageLocale;
 import 'input_event.dart' show isComposingInput, isKeyEvent;
 import 'observation_names.dart'
     show
@@ -84,6 +91,25 @@ bool _inertOnPage(web.HTMLElement node) {
     inert = true;
   }
   return inert;
+}
+
+/// Stops an approved step on a marked text input that a modal dialog covers
+/// meanwhile. One without a mark takes text behind a dialog as before.
+/// [confirm] is the input's own mark, beside those around it.
+void stopMarkedBehindModal(
+  ObservationPlacement placement,
+  web.Element? Function() input, {
+  String? Function()? confirm,
+}) {
+  final inert = placement.surroundingInert;
+  placement.surroundingInert = () {
+    if (inert?.call() == true) return true;
+    if ((confirm?.call() ?? placement.surroundingConfirm?.call()) == null) {
+      return false;
+    }
+    final node = input();
+    return node != null && DialogLayer.covers(node);
+  };
 }
 
 class SdkObservationScope extends InheritedComponent {
@@ -252,6 +278,60 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
           ) as web.HTMLElement?)?.focus(),
         );
         _bindItemMarks('item', api.itemId);
+        _bindUnseenMarks(
+          ['item'],
+          id: api.itemId,
+          needed: (value) => [if (api.controller.containsItem(value)) value],
+          show: (rows) {
+            final tree = api.controller, before = tree.expanded;
+            final open = {
+              ...before,
+              for (final row in rows) ...tree.ancestorsOf(row),
+            };
+            return tree.setExpanded(open)
+                ? () => tree.setExpanded(before)
+                : null;
+          },
+        );
+      } else if (instance.api case SelectApi api) {
+        _bindUnseenMarks(
+          ['item'],
+          id: api.optionId,
+          needed: (value) => [
+            for (final option in api.controller.formOptions)
+              if (option.value == value) value,
+          ],
+          show: (_) {
+            if (api.controller.isOpen) return null;
+            api.controller.open();
+            return api.controller.dismiss;
+          },
+        );
+      } else if (instance.api case ComboboxApi api) {
+        _bindSuggestionMarks(() => api.controller, api.optionId);
+      } else if (instance.api case AutocompleteApi api) {
+        _bindSuggestionMarks(() => api.controller, api.optionId);
+      } else if (instance.api case MenuApi api) {
+        _bindUnseenMarks(
+          ['item', 'checkbox-item', 'radio-item'],
+          id: api.itemId,
+          needed: (value) => [
+            for (final entry in api.controller.agentPressed(value))
+              if (entry.kind != MenuEntryKind.group) entry.id,
+          ],
+          show: (_) => !api.controller.open && api.setOpen(true)
+              ? () => api.setOpen(false)
+              : null,
+        );
+      } else if (instance.api case TriggerMenuApi api) {
+        _bindUnseenMarks(
+          ['item'],
+          id: api.optionId,
+          needed: (value) => [
+            if (api.controller.items.any((item) => item.value == value)) value,
+          ],
+        );
+        _bindCommandMarks(api);
       } else if (instance.api case DateInputApi api) {
         api.bindFocusHandler(
           (part) => (web.document.getElementById(
@@ -358,6 +438,20 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     return primitiveObservationName(parts);
   }
 
+  ObservationRegistry? observationScope() {
+    final registry = SdkObservationScope.of(context, placement: instance);
+    if (kIsWeb && instance.api is TextInputApi) {
+      final owner = instance.context;
+      final slot = (instance.api as TextInputApi).password ? 'control' : 'root';
+      stopMarkedBehindModal(
+        instance,
+        () => elements(owner, slot).firstOrNull?.el,
+        confirm: () => component.confirm,
+      );
+    }
+    return registry;
+  }
+
   ObservationRegistry? inheritedRegistry;
   void bindObserver() => instance.setObserver(
     component.observer ?? inheritedRegistry,
@@ -369,7 +463,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    inheritedRegistry = SdkObservationScope.of(context, placement: instance);
+    inheritedRegistry = observationScope();
     bindObserver();
   }
 
@@ -394,7 +488,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     if (old.definition != component.definition) {
       detach();
       attach();
-      inheritedRegistry = SdkObservationScope.of(context, placement: instance);
+      inheritedRegistry = observationScope();
       bindObserver();
     } else {
       bindObserver();

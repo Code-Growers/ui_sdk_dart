@@ -10,6 +10,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'controller_view.dart';
+import 'item_marks.dart';
 import 'input_source.dart';
 
 class SdkCommand extends StatefulComponent {
@@ -47,14 +48,42 @@ class SdkCommand extends StatefulComponent {
   @override
   State<SdkCommand> createState() => _CommandState();
 
+  /// The marks of the commands an agent's step runs, and of the pages it
+  /// opens.
+  Future<AgentItemMarks> _readMarks(
+    ItemMarks marks,
+    Set<String> values,
+    String? region,
+  ) => marks.read({
+    for (final value in values)
+      value: [
+        for (final item in controller.agentCommands(value))
+          (
+            element: controller.results.contains(item)
+                ? web.document.getElementById(
+                    '$id-command-${Uri.encodeComponent(value)}',
+                  )
+                : null,
+            build: () =>
+                optionBuilder?.call(item, false, controller.pending(value)),
+          ),
+      ],
+  }, region: region);
+
   Component _view(
     BuildContext context,
     SdkShortcutRegistry shortcuts,
+    ItemMarks marks,
   ) => ControllerView<String?>(
     controller: controller,
     bindObservation: observe
-        ? (binding, registry) =>
-              controller.bindObservation(binding, registry, label: label)
+        ? (binding, registry) {
+            if (kIsWeb) {
+              binding.readItemMarks = (values) =>
+                  _readMarks(marks, values, binding.surroundingConfirm?.call());
+            }
+            controller.bindObservation(binding, registry, label: label);
+          }
         : null,
     builder: () {
       final c = controller, list = '$id-list';
@@ -120,6 +149,7 @@ class SdkCommand extends StatefulComponent {
         id: id,
         attributes: {'data-slot': 'command-root'},
         [
+          marks.copies,
           SdkShortcutHost(registry: shortcuts),
           if (c.pages.isNotEmpty)
             button(
@@ -287,6 +317,7 @@ class SdkCommand extends StatefulComponent {
 class _CommandState extends State<SdkCommand> {
   final shortcuts = SdkShortcutRegistry();
   final input = InputSource();
+  final marks = ItemMarks();
   void Function()? unregister;
 
   @override
@@ -315,5 +346,6 @@ class _CommandState extends State<SdkCommand> {
   }
 
   @override
-  Component build(BuildContext context) => component._view(context, shortcuts);
+  Component build(BuildContext context) =>
+      component._view(context, shortcuts, marks);
 }

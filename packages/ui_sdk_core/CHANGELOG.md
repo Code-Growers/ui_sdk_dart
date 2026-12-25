@@ -1,3 +1,13 @@
+## 0.1.0-dev.18
+
+- A step reads the marks of the items it picks or takes out before it runs, also before `clear` and a menu's `press`. When a mark can't be read, a person is asked. Steps on anything unmarked run without asking, as before.
+- Add `confirm` to `ToggleItem`, for one toggle that a person must approve. A step on a toggle group also asks for the marks of toggles that the page hides.
+- `close` on a navigation menu asks for the mark of the open panel.
+- An approved step on a marked text input stops when a modal covered the input while the person decided.
+- A confirmation takes no second approval within half a second of the last one, so a double press doesn't approve the next question. Saying no works at once.
+- Add `AgentToolRegistration`, which connects a transport to the agent tools. Its `end` cancels the calls that still wait or run. A step that ends its own registration is the last one of its call.
+- Add `readItemMarks` to `ObservationPlacement`, `itemConfirm` to `ToggleGroupController.bindObservation`, `agentOption` to the combobox, `agentCommands` to the command, `agentPressed` to the menu and `ancestorsOf` to the tree, for renderers.
+
 ## 0.1.0-dev.17
 
 - An agent's step asks for every mark it meets: the control's own, its group's, the ones on each item it picks or takes out, and those of the items that change with them. A chosen combobox or select option keeps its mark after its list was replaced. Steps on anything unmarked run without asking, as before.

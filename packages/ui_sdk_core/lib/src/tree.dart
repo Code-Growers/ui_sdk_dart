@@ -482,6 +482,10 @@ class TreeController with ControllerNotifications {
   bool isExpanded(String v) => _expanded.contains(v);
   bool isSelected(String v) => _selected.contains(v);
   CheckState checkState(String v) => _states[v] ?? CheckState.unchecked;
+
+  /// The branches the item [value] is in, the nearest first.
+  Iterable<String> ancestorsOf(String value) => _ancestors(value);
+
   Iterable<String> _ancestors(String v) sync* {
     for (var parent = _parents[v]; parent != null; parent = _parents[parent]) {
       yield parent;

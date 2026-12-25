@@ -310,7 +310,14 @@ const _choices =
 /// around it, and those inside what it shows. [region] is the mark around the
 /// whole component, which every step on it asks anyway.
 String? agentChoiceConfirm(web.Element item, String? region) {
-  final marks = <String>{?agentConfirm(item)};
+  final marks = <String>{?agentConfirm(item), ...agentInnerConfirms(item)};
+  marks.remove(region);
+  return marks.isEmpty ? null : marks.join('; ');
+}
+
+/// The marks inside what [item] shows.
+Set<String> agentInnerConfirms(web.Element item) {
+  final marks = <String>{};
   final inside = item.querySelectorAll('[data-agent-confirm]');
   for (var index = 0; index < inside.length; index++) {
     final mark = inside.item(index) as web.Element;
@@ -319,8 +326,7 @@ String? agentChoiceConfirm(web.Element item, String? region) {
     if (owner != null && owner != item && item.contains(owner)) continue;
     marks.add(mark.getAttribute('data-agent-confirm') ?? '');
   }
-  marks.remove(region);
-  return marks.isEmpty ? null : marks.join('; ');
+  return marks;
 }
 
 bool observationSecret(web.HTMLElement? node) => node == null

@@ -229,7 +229,8 @@ class SdkObservationScope extends InheritedComponent {
       // modal dialog, so it takes nothing from an agent.
       placement.surroundingInert = () {
         final node = root();
-        return node != null && _inertOnPage(node);
+        return node != null &&
+            (DialogLayer.onlyNames(node) || _inertOnPage(node));
       };
     }
     return context

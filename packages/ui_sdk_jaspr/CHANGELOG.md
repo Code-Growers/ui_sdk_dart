@@ -1,3 +1,7 @@
+## 0.1.0-dev.24
+
+- While a modal is open inside a dialog, only the text of that dialog's title stays live to name it. Links, buttons and other controls in the title can't be used until the modal closes, by a person or by an agent.
+
 ## 0.1.0-dev.23
 
 - When several toast regions share a shortcut, like the default F6, it moves focus to the region with the newest toast. In a region that has focus, it still goes back out.

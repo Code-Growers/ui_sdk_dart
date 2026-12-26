@@ -372,7 +372,7 @@ This December 26, 2026 snapshot covers [24 commits on main](https://github.com/v
 
 | Upstream | Dart behavior |
 | --- | --- |
-| `de046b65` | A Jaspr dialog keeps its title out of the inert page while a modal inside it is open, where the SDK isolates the page itself. A native modal dialog leaves no such exception to the page. |
+| `de046b65` | A Jaspr dialog keeps its title out of the inert page while a modal inside it is open, where the SDK isolates the page itself. A native modal dialog leaves no such exception to the page. Unlike upstream, controls in that title go inert with the page, for a person and for an agent. |
 | `2c826f6c` | `connectStickToBottom` keeps following through a scroll up that no reader made. `StickToBottom.scrolled` takes `fromReader`, which defaults to true, so other scrollers work as before. |
 | `e959895a` | `TriggerMenuController.openTrigger` types a space before the trigger right after a word, and types nothing where the trigger can't match. |
 | `f0933cdd` | A shortcut that toast regions share goes to the region focus is in, else to the one with the newest toast, in both renderers. `ToastEntry.order` counts across toasters. |

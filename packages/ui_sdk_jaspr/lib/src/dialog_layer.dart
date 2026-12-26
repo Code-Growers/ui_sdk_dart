@@ -444,9 +444,34 @@ class DialogLayer {
     ];
   }
 
-  // The title of a dialog a modal opened inside stays live, or Chromium names
-  // that dialog "" while the modal is open.
-  static Iterable<web.Element> _ancestorTitles(web.Element panel) sync* {
+  // What a person can operate in a title that stays live for its text.
+  static const _controls =
+      'a[href],area[href],button,input:not([type=hidden]),select,textarea,'
+      'iframe,summary,audio[controls],video[controls],'
+      '[contenteditable]:not([contenteditable=false]),'
+      '[tabindex]:not([tabindex^="-"])';
+
+  static Set<web.Element> _titles = const {};
+
+  /// Whether [node] is in a title that stays live behind an open modal only to
+  /// name its dialog, so nothing in it can be used.
+  static bool onlyNames(web.Element node) {
+    if (_titles.isEmpty) return false;
+    for (web.Element? el = node; el != null; el = composedParent(el)) {
+      if (_titles.contains(el)) return true;
+    }
+    return false;
+  }
+
+  // The title of a dialog the frontmost modal opened inside stays live, or
+  // Chromium names that dialog "" while the modal is open. One that holds the
+  // modal or is a control itself is no title to keep.
+  static Iterable<web.Element> _ancestorTitles() sync* {
+    final panel = _stack
+        .where((l) => l._element?.isConnected == true)
+        .lastOrNull
+        ?._element;
+    if (panel == null) return;
     for (
       var node = composedParent(panel);
       node != null;
@@ -458,7 +483,12 @@ class DialogLayer {
       final ids = node.getAttribute('aria-labelledby') ?? '';
       for (final id in ids.split(RegExp(r'\s+'))) {
         final title = id.isEmpty ? null : elementInTree(node, id);
-        if (title != null && node.contains(title)) yield title;
+        if (title != null &&
+            node.contains(title) &&
+            !title.contains(panel) &&
+            !title.matches(_controls)) {
+          yield title;
+        }
       }
     }
   }
@@ -470,18 +500,30 @@ class DialogLayer {
             .where((l) => l._element?.isConnected == true)
             .lastOrNull
             ?._element
-        case final panel?) ...[
+        case final panel?)
       panel,
-      ..._ancestorTitles(panel),
-    ],
     for (final layer in _stack)
       ...layer._persistent.where((e) => e.isConnected),
   ];
 
   static void _isolate(List<web.Element> allowed) {
     final blocked = <web.Element>{};
+    final titles = allowed.isEmpty
+        ? const <web.Element>{}
+        : _ancestorTitles().toSet();
+    final kept = <web.Element>{};
     void visit(web.Element parent) {
       if (allowed.contains(parent)) return;
+      if (titles.contains(parent)) {
+        // Its text stays, and its controls go inert with the page.
+        kept.add(parent);
+        final controls = parent.querySelectorAll(_controls);
+        for (var i = 0; i < controls.length; i++) {
+          final control = controls.item(i) as web.Element;
+          if (!allowed.any((el) => el.contains(control))) blocked.add(control);
+        }
+        return;
+      }
       final children = parent.children;
       for (var i = 0; i < children.length; i++) {
         final child = children.item(i)!;
@@ -489,7 +531,8 @@ class DialogLayer {
             child.hasAttribute('data-ui-sdk-announcer')) {
           continue;
         }
-        if (allowed.any((el) => child.contains(el))) {
+        if (allowed.any((el) => child.contains(el)) ||
+            titles.any((el) => child.contains(el))) {
           visit(child);
         } else {
           blocked.add(child);
@@ -500,6 +543,7 @@ class DialogLayer {
     if (allowed.isNotEmpty && web.document.body != null) {
       visit(web.document.body!);
     }
+    _titles = kept;
     for (final el
         in _inert.keys.where((el) => !blocked.contains(el)).toList()) {
       _inert.remove(el)!.release();

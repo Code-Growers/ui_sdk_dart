@@ -105,4 +105,65 @@ void main() {
       );
     });
   }
+
+  testClient("an agent can't use the controls in the title of a dialog that a "
+      'modal covers', (tester) async {
+    final status = web.document.createElement('p')
+      ..setAttribute('role', 'status');
+    web.document.body!.append(status);
+    addTearDown(() => status.remove());
+
+    final registry = ObservationRegistry();
+    final pressed = <String>[];
+    final view = ToggleGroupController(
+      const [ToggleItem('list', 'List'), ToggleItem('grid', 'Grid')],
+      initial: ['list'],
+    );
+    final confirm = DialogController<void, void>();
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: div(
+          attributes: {'role': 'dialog', 'aria-labelledby': 'products'},
+          [
+            header(id: 'products', [
+              .text('Products'),
+              SdkButton(
+                action: () => pressed.add('Refresh'),
+                builder: (_) => .text('Refresh'),
+              ),
+              SdkToggleGroup(id: 'view', label: 'View', controller: view),
+            ]),
+            SdkDialog<void, void>(
+              id: 'confirm',
+              title: 'Discard?',
+              controller: confirm,
+              content: (_) => .text('Your changes are lost.'),
+            ),
+          ],
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    Future<List<AgentStatus>> steps() async => [
+      (await registry.act([AgentStep('Refresh', 'press')])).status,
+      (await registry.act([
+        AgentStep('View', 'setValue', [
+          ['grid'],
+        ]),
+      ])).status,
+    ];
+
+    confirm.open();
+    await pumpEventQueue();
+    expect(web.document.getElementById('products')!.closest('[inert]'), isNull);
+    expect(await steps(), everyElement(isNot(AgentStatus.completed)));
+    expect(pressed, isEmpty);
+    expect(view.value, ['list']);
+
+    confirm.close();
+    await pumpEventQueue();
+    expect(await steps(), everyElement(AgentStatus.completed));
+    expect(pressed, ['Refresh']);
+  });
 }

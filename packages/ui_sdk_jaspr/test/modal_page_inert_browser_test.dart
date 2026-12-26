@@ -174,4 +174,74 @@ void main() {
     release();
     expect(inert(action), isFalse);
   });
+
+  group('the title of a dialog under a modal', () {
+    late web.HTMLDialogElement dialog, nested;
+    late web.HTMLElement title, link, close;
+
+    // A title with a link, in a header that also holds a close button.
+    web.HTMLElement header() {
+      final header = web.document.createElement('header') as web.HTMLElement
+        ..id = 'edit-header';
+      title = web.document.createElement('h2') as web.HTMLElement
+        ..id = 'edit-title'
+        ..tabIndex = -1
+        ..append(web.Text('Edit '));
+      link = web.HTMLAnchorElement()
+        ..href = '#lamp'
+        ..textContent = 'Lamp';
+      close = web.HTMLButtonElement()..textContent = 'Close';
+      title.append(link);
+      header
+        ..append(title)
+        ..append(close);
+      return header;
+    }
+
+    void Function() show(String labelledBy, {String closeId = ''}) {
+      dialog = page().dialog..id = 'edit';
+      nested = web.HTMLDialogElement();
+      dialog
+        ..setAttribute('aria-labelledby', labelledBy)
+        ..append(header())
+        ..append(nested);
+      close.id = closeId;
+      open(dialog);
+      expect(inert(link) || inert(close), isFalse);
+      return open(nested);
+    }
+
+    test('keeps its text and not its controls', () {
+      for (final name in ['edit-title', 'edit-header']) {
+        final release = show(name);
+        expect(title.closest('[inert]'), isNull, reason: name);
+        expect(inert(link), isTrue, reason: name);
+        expect(inert(close), isTrue, reason: name);
+        release();
+        expect(link.closest('[inert]') ?? close.closest('[inert]'), isNull);
+        dialog.remove();
+      }
+    });
+
+    test('takes a control added while the modal is open', () async {
+      show('edit-title');
+      final late = web.HTMLButtonElement()..textContent = 'Rename';
+      title.append(late);
+      await Future<void>.delayed(Duration.zero);
+      expect(inert(late), isTrue);
+      expect(inert(title), isFalse);
+    });
+
+    test('goes inert when it is a control or the dialog itself', () {
+      for (final name in ['edit', 'edit-close']) {
+        final release = show(name, closeId: 'edit-close');
+        expect(title.closest('[inert]'), isNotNull, reason: name);
+        expect(close.closest('[inert]'), isNotNull, reason: name);
+        expect(nested.closest('[inert]'), isNull, reason: name);
+        release();
+        expect(close.closest('[inert]'), isNull, reason: name);
+        dialog.remove();
+      }
+    });
+  });
 }

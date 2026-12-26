@@ -20,7 +20,9 @@ typedef PointerSample = ({
 
 final _lockOwner = Expando<_PointerDrag>();
 
-/// Follows one pointer in its document. Pending moves flush before the end
+/// Follows one pointer in its document. The release is heard before it reaches
+/// the element, so a handler in the page that stops the event can't leave the
+/// drag running. Pending moves flush before the end
 /// callback. Calling the returned cleanup discards them and detaches silently.
 void Function() bindDrag(
   web.HTMLElement element,
@@ -79,8 +81,8 @@ class _PointerDrag {
     markDragPress(down);
     if (threshold == 0) capture();
     doc.addEventListener('pointermove', move);
-    doc.addEventListener('pointerup', release);
-    doc.addEventListener('pointercancel', release);
+    doc.addEventListener('pointerup', release, true.toJS);
+    doc.addEventListener('pointercancel', release, true.toJS);
     view.addEventListener('blur', blur);
     if (started && cancelOnEscape) {
       doc.addEventListener('keydown', escape, true.toJS);
@@ -195,8 +197,8 @@ class _PointerDrag {
     if (frame case final id?) view.cancelAnimationFrame(id);
     frame = null;
     doc.removeEventListener('pointermove', move);
-    doc.removeEventListener('pointerup', release);
-    doc.removeEventListener('pointercancel', release);
+    doc.removeEventListener('pointerup', release, true.toJS);
+    doc.removeEventListener('pointercancel', release, true.toJS);
     view.removeEventListener('blur', blur);
     doc.removeEventListener('keydown', escape, true.toJS);
     if (element.hasPointerCapture(down.pointerId)) {

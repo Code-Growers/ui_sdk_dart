@@ -341,6 +341,7 @@ final triggerMenuPrimitive =
             empty:
                 api.controller.open &&
                 !api.controller.loading &&
+                api.controller.error == null &&
                 api.controller.items.isEmpty,
           ),
         ),

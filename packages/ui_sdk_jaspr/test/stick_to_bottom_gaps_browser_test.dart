@@ -43,4 +43,48 @@ void main() {
     expect(log.state.following, isFalse);
     expect(log.state.unseen, isTrue);
   });
+
+  ({web.HTMLElement root, web.HTMLElement el, StickToBottom<web.Element> log})
+  follow() {
+    final root = web.HTMLDivElement();
+    final el = web.HTMLDivElement()
+      ..style.cssText = 'height:100px;width:300px;overflow:auto';
+    el.append(web.HTMLDivElement()..style.height = '500px');
+    root.append(el);
+    web.document.body!.append(root);
+    addTearDown(() => root.remove());
+    final log = StickToBottom<web.Element>();
+    addTearDown(connectStickToBottom(log, el));
+    expect(el.scrollTop, 400);
+    return (root: root, el: el, log: log);
+  }
+
+  web.Event press(String type) =>
+      web.PointerEvent(type, web.PointerEventInit(bubbles: true, pointerId: 1));
+
+  test('a scroll up nobody made keeps following, and a press lets go', () {
+    final (root: _, :el, :log) = follow();
+    el.scrollTop = 300;
+    el.dispatchEvent(web.Event('scroll'));
+    expect(log.state.following, isTrue);
+    expect(el.scrollTop, 400);
+    el.dispatchEvent(press('pointerdown'));
+    el.scrollTop = 300;
+    el.dispatchEvent(web.Event('scroll'));
+    expect(log.state.following, isFalse);
+  });
+
+  test('a drag on a custom scrollbar beside the scroller lets go', () {
+    final (:root, :el, :log) = follow();
+    final thumb = web.HTMLDivElement();
+    root.append(
+      web.HTMLDivElement()
+        ..setAttribute('aria-hidden', 'true')
+        ..append(thumb),
+    );
+    thumb.dispatchEvent(press('pointerdown'));
+    el.scrollTop = 300;
+    el.dispatchEvent(web.Event('scroll'));
+    expect(log.state.following, isFalse);
+  });
 }

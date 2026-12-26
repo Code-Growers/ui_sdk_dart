@@ -329,7 +329,13 @@ final commandPrimitive =
           (group) => (id: '${api.id}-group-$group-label'),
         ),
         separator: PrimitiveSlot((_) => (role: 'separator')),
-        empty: PrimitiveSlot((_) => (empty: api.controller.results.isEmpty)),
+        empty: PrimitiveSlot(
+          (_) => (
+            empty:
+                api.controller.status == AsyncOptionsStatus.idle &&
+                api.controller.results.isEmpty,
+          ),
+        ),
         status: PrimitiveSlot(
           (_) =>
               (status: api.controller.status, hasMore: api.controller.hasMore),

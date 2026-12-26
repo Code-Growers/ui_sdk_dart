@@ -1,3 +1,8 @@
+## 0.1.0-dev.20
+
+- When several toast regions share a shortcut, like the default F6, it moves focus to the region with the newest toast. In a region that has focus, it still goes back out.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.22.
+
 ## 0.1.0-dev.19
 
 - Add `SdkObservationRecord`, which says which record the controls inside it show. Put it around controls that leave the page and come back, or keep their controllers, so that an undo still finds them.

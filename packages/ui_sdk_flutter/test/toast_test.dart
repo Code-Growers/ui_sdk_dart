@@ -206,4 +206,43 @@ void main() {
       expect(q.entries, isEmpty);
     },
   );
+
+  // Ports of the upstream toast-attention.test.ts cases for a shared shortcut.
+  for (final newest in [0, 1]) {
+    testWidgets(
+      'a shortcut two regions share moves focus to the newest toast, in region $newest',
+      (tester) async {
+        final toasters = [Toaster(), Toaster()], opener = FocusNode();
+        addTearDown(opener.dispose);
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Column(
+                children: [
+                  Focus(focusNode: opener, child: const Text('Opener')),
+                  for (final toaster in toasters)
+                    SdkToastRegion(toaster: toaster),
+                ],
+              ),
+            ),
+          ),
+        );
+        toasters[1 - newest].show('Saved', persistent: true);
+        toasters[newest].show('Deleted', persistent: true);
+        await tester.pumpAndSettle();
+        opener.requestFocus();
+        await tester.pump();
+        bool inToast(String title) =>
+            Focus.of(tester.element(find.text(title))).hasFocus;
+        await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+        await tester.pumpAndSettle();
+        expect(inToast('Deleted'), isTrue);
+        expect(inToast('Saved'), isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+        await tester.pumpAndSettle();
+        expect(opener.hasPrimaryFocus, isTrue);
+      },
+    );
+  }
 }

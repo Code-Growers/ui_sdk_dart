@@ -235,19 +235,26 @@ class PopupKeyboardViewport {
   final void Function() changed;
   void Function()? _stop;
 
-  // Whether a mouse or pen press is moving focus. What it lands on is already
-  // in view, and scrolling the sheet under it would move it off the pointer.
-  bool _pressed = false;
-  Timer? _pressEnd;
+  // What the last press landed on. Focus the press moves there is already in
+  // view, and scrolling the sheet would move it off the pointer. A touch
+  // focuses after the release, so the press counts until a key is
+  // pressed or focus goes elsewhere.
+  web.Node? _pressed;
   late final _press = ((web.Event event) {
-    if (!event.isA<web.PointerEvent>() ||
-        (event as web.PointerEvent).pointerType == 'touch') {
-      return;
-    }
-    _pressed = true;
-    _pressEnd?.cancel();
-    _pressEnd = Timer(Duration.zero, () => _pressed = false);
+    final target = event.type == 'pointerdown'
+        ? event.composedPath().toDart.firstOrNull
+        : null;
+    _pressed = target != null && target.isA<web.Node>()
+        ? target as web.Node
+        : null;
   }).toJS;
+  bool get _focusedByPress {
+    final pressed = _pressed;
+    return pressed != null &&
+        deepFocusedElement(web.document.activeElement)?.contains(pressed) ==
+            true;
+  }
+
   ({
     int inset,
     int width,
@@ -333,8 +340,13 @@ class PopupKeyboardViewport {
         : null;
     _stop = _KeyboardViewport.follow(view, (size, keyboard, event) {
       if (event == 'focusin' || event == 'focusout') {
-        if (event == 'focusin' && !_pressed && sheet?.call() != null) {
-          _afterLayout();
+        if (event == 'focusin' && sheet?.call() != null) {
+          if (_focusedByPress) {
+            _deferred = false;
+          } else {
+            _pressed = null;
+            _afterLayout();
+          }
         }
       }
       final previous = _size;
@@ -368,17 +380,18 @@ class PopupKeyboardViewport {
     }, initial: initial);
     if (sheet != null) {
       view.document.addEventListener('pointerdown', _press, true.toJS);
+      view.document.addEventListener('keydown', _press, true.toJS);
     }
   }
 
   void dispose() {
     if (_stop != null && sheet != null) {
       web.document.removeEventListener('pointerdown', _press, true.toJS);
+      web.document.removeEventListener('keydown', _press, true.toJS);
     }
     _stop?.call();
     _stop = null;
-    _pressEnd?.cancel();
-    _pressed = false;
+    _pressed = null;
     _size = null;
     if (_frame case final frame?) web.window.cancelAnimationFrame(frame);
     _frame = null;

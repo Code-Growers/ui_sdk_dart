@@ -213,4 +213,47 @@ void main() {
     }
     expect(root.isConnected, isFalse);
   });
+
+  // Ports of the upstream toast-attention.test.ts cases for a shared shortcut.
+  for (final newest in ['first', 'second']) {
+    testClient(
+      'a shortcut two regions share moves focus to the newest toast, in the $newest region',
+      (tester) async {
+        final toasters = {'first': Toaster(), 'second': Toaster()};
+        tester.pumpComponent(
+          div([
+            button(id: 'opener', [.text('Open')]),
+            for (final entry in toasters.entries)
+              SdkToastRegion(id: entry.key, toaster: entry.value),
+          ]),
+        );
+        final other = newest == 'first' ? 'second' : 'first';
+        toasters[other]!.show('Saved', id: 'old', persistent: true);
+        toasters[newest]!.show('Deleted', id: 'new', persistent: true);
+        await pumpEventQueue();
+        final opener = web.document.getElementById('opener') as web.HTMLElement;
+        opener.focus();
+        void f6() => web.document.activeElement!.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: 'F6', bubbles: true, cancelable: true),
+          ),
+        );
+        f6();
+        expect(web.document.activeElement?.id, '$newest-new');
+        f6();
+        expect(web.document.activeElement, opener);
+        toasters[newest]!.dismissAll();
+        await pumpEventQueue();
+        opener.focus();
+        f6();
+        expect(web.document.activeElement?.id, '$other-old');
+        // Focus stays the region's own, also with a newer toast elsewhere.
+        toasters[newest]!.show('Again', persistent: true);
+        await pumpEventQueue();
+        f6();
+        expect(web.document.activeElement, opener);
+      },
+    );
+  }
 }

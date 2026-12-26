@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const upstream = resolve(process.argv[2]);
 const revision = spawnSync('git', ['-C', upstream, 'rev-parse', 'HEAD'], {encoding:'utf8'}).stdout.trim();
-if (revision !== 'b17cfa8cc69a5a6a7e6c81c215f46ce8b252fd20') throw Error('Expected the pinned upstream checkout');
+if (revision !== '4f2cdaf3f49269d88ef98f05ed3e6a10c6364e0a') throw Error('Expected the pinned upstream checkout');
 const {constraintsOf, initialLayout, resizeAt, handleBounds} = await import(pathToFileURL(resolve(upstream,'packages/core/src/components/resizable/resizable-layout.ts')));
 const cases = [];
 for (const minSize of [0, 12, 25]) {

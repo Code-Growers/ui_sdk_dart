@@ -642,20 +642,22 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
         elements(owner, 'list').firstOrNull?.el;
     web.HTMLElement? previous;
 
+    final shortcutRegion = ToastShortcutRegion(
+      keys: () => api.options.shortcut,
+      newest: () => region()?.isConnected == true
+          ? api.region.visible.firstOrNull?.order
+          : null,
+      focused: () => region()?.contains(web.document.activeElement) == true,
+    )..attach();
+
     // The shortcut moves focus into the region and back out.
     final shortcut = ((web.KeyboardEvent e) {
       if (!isKeyEvent(e)) return;
-      final keys = api.options.shortcut, root = region();
+      final root = region();
       if (e.defaultPrevented ||
-          keys == null ||
           e.repeat ||
           root == null ||
-          api.region.visible.isEmpty ||
-          !matchesToastShortcut(
-            shortcutPress(e),
-            keys,
-            apple: appleShortcuts,
-          )) {
+          !shortcutRegion.takes(shortcutPress(e), apple: appleShortcuts)) {
         return;
       }
       e.preventDefault();

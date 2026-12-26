@@ -104,6 +104,31 @@ void main() {
       expect(area.scrollTop, greaterThan(0));
     });
 
+    // Port of upstream's drawer spec for a tap on a focusable block.
+    testClient('a tap that focuses what it lands on leaves the sheet still', (
+      tester,
+    ) async {
+      final area = await open(tester.pumpComponent);
+      pointer(el('low'), 'pointerdown', kind: 'touch');
+      pointer(el('low'), 'pointerup', kind: 'touch');
+      // A touch moves focus some time after the finger lifts.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      el('low').focus(web.FocusOptions(preventScroll: true));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(area.scrollTop, 0);
+      // A key press ends that, so focus reveals the control again.
+      el('low').blur();
+      el('low').dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Tab', bubbles: true),
+        ),
+      );
+      el('low').focus(web.FocusOptions(preventScroll: true));
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(area.scrollTop, greaterThan(0));
+    });
+
     testClient('a focused scroll area is revealed without scrolling itself', (
       tester,
     ) async {
@@ -179,6 +204,24 @@ void main() {
       expect(c.isOpen, isTrue);
       expect(host.scrollTop, closeTo(24, 1));
     });
+
+    // Port of a sheet-programmatic-scroll.test.ts case.
+    testClient(
+      'a scroll from code while the sheet opens, like iOS Safari\'s when the keyboard leaves, is put back',
+      (tester) async {
+        final host = await open(tester.pumpComponent, dismissible: true);
+        final rest = host.scrollTop;
+        expect(rest, greaterThan(100));
+        c.close();
+        await settle();
+        c.open();
+        await settle(1);
+        host.scrollTop = 0;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        expect(c.isOpen, isTrue);
+        expect(host.scrollTop, closeTo(rest, 1));
+      },
+    );
 
     // Upstream's sheet-overscroll-rest.test.ts.
     testClient('a sheet left past its largest snap point goes back to it', (

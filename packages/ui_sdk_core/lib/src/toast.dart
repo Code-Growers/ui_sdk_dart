@@ -14,6 +14,58 @@ bool matchesToastShortcut(
       matchesShortcut(press, keys, apple: apple);
 }
 
+/// One region's hold on the shortcut that moves focus into it. Regions on one
+/// page can share a key, like the default F6. That key then goes to the region
+/// focus is in, or else to the one showing the newest toast.
+class ToastShortcutRegion {
+  ToastShortcutRegion({
+    required this.keys,
+    required this.newest,
+    required this.focused,
+  });
+
+  /// The region's shortcut, or null while it has none.
+  final String? Function() keys;
+
+  /// The [ToastEntry.order] of the newest toast it shows, or null while it
+  /// shows none or is off the page.
+  final int? Function() newest;
+
+  /// Whether focus is in the region.
+  final bool Function() focused;
+
+  static final _regions = <ToastShortcutRegion>[];
+
+  void attach() {
+    if (!_regions.contains(this)) _regions.add(this);
+  }
+
+  void detach() => _regions.remove(this);
+
+  /// Whether [press] is this region's shortcut and goes to this region.
+  bool takes(ShortcutPress press, {required bool apple}) {
+    ToastShortcutRegion? best;
+    var order = -1;
+    for (final region in _regions) {
+      final keys = region.keys(), newest = region.newest();
+      if (keys == null ||
+          newest == null ||
+          !matchesToastShortcut(press, keys, apple: apple)) {
+        continue;
+      }
+      if (region.focused()) return identical(region, this);
+      if (newest > order) {
+        best = region;
+        order = newest;
+      }
+    }
+    return identical(best, this);
+  }
+}
+
+// Counted across toasters, so regions of different ones compare.
+int _toastOrder = 0;
+
 enum ToastType { normal, success, error, info, warning, loading }
 
 enum ToastDismissReason {
@@ -60,7 +112,11 @@ class ToastEntry {
   final String id, title;
   final String? description;
   final ToastType type;
-  final int version, order;
+  final int version;
+
+  /// When it was added, relative to the toasts of every toaster. Newer toasts
+  /// have a higher order.
+  final int order;
   final Duration? duration;
   final bool assertive, dismissible;
   final ToastAction? action, cancel;
@@ -96,7 +152,7 @@ class Toaster with ControllerNotifications {
   List<ToastEntry> _entries = const [];
   List<ToastEntry> get entries => _entries;
   final _pending = <String, Object>{}, _errors = <String, Object>{};
-  int _order = 0, _sequence = 0;
+  int _sequence = 0;
   bool pending(String id) => _pending.containsKey(id);
   Object? error(String id) => _errors[id];
   ToastEntry? entry(String id) => _entries.where((t) => t.id == id).firstOrNull;
@@ -139,7 +195,7 @@ class Toaster with ControllerNotifications {
                   : defaultDuration);
     final next = ToastEntry._(
       key,
-      old?.order ?? ++_order,
+      old?.order ?? ++_toastOrder,
       (old?.version ?? 0) + 1,
       title,
       description ?? old?.description,

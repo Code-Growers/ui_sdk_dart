@@ -58,8 +58,8 @@ class PointerDragSession {
     late final JSFunction move, release;
     void stopWaiting() {
       doc.removeEventListener('pointermove', move);
-      doc.removeEventListener('pointerup', release);
-      doc.removeEventListener('pointercancel', release);
+      doc.removeEventListener('pointerup', release, true.toJS);
+      doc.removeEventListener('pointercancel', release, true.toJS);
       _owner.release();
     }
 
@@ -98,8 +98,8 @@ class PointerDragSession {
     }).toJS;
     _owner.claim(down, stopWaiting);
     doc.addEventListener('pointermove', move);
-    doc.addEventListener('pointerup', release);
-    doc.addEventListener('pointercancel', release);
+    doc.addEventListener('pointerup', release, true.toJS);
+    doc.addEventListener('pointercancel', release, true.toJS);
     return true;
   }
 

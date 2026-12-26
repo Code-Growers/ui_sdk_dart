@@ -1,3 +1,13 @@
+## 0.1.0-dev.22
+
+- Follow Vercel UI SDK at revision `4f2cdaf`.
+- Decimal steps keep moving on a grid that starts off zero, like from 36 in steps of 0.1. `NumberRange.maxOnGrid` reaches a decimal maximum and never goes past it.
+- `Virtualizer` keeps the scroller still when a measured row across the top edge changes size.
+- The `empty` slots of `selectPrimitive`, `comboboxPrimitive`, `autocompletePrimitive`, `commandPrimitive` and `triggerMenuPrimitive` are empty only once the status is idle, not while items load or after a load fails.
+- `TriggerMenuController.openTrigger` right after a word types a space before the trigger, so the menu opens. Where the trigger can't match, it types nothing.
+- `ToastEntry.order` counts across toasters. Add `ToastShortcutRegion`, which picks the toast region that a shared shortcut goes to, for renderers.
+- `StickToBottom.scrolled` takes `fromReader`. Pass false for a scroll that no input of the reader made, and a log that follows goes back to its end.
+
 ## 0.1.0-dev.21
 
 - An agent closes a dialog or popover only while a person can close it too. It stays open while its action runs, while it can't be dismissed and no trigger in reach closes it, and while one like that is open inside it. An agent can still press a button in it. `close()` and the other calls of the app work as before.

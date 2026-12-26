@@ -43,4 +43,29 @@ void main() {
     expect(labelledBy(instance), isNull);
     trigger.dispose();
   });
+
+  // From upstream's field-selects.test.ts.
+  test('a value shows its new label when only the empty items rename it', () {
+    final select = SelectController(
+      const [SelectOption('banana', 'Banana')],
+      emptyItems: const [SelectOption('apple', 'Green apple')],
+      initial: 'apple',
+    );
+    final combobox = ComboboxController(
+      const [SelectOption('banana', 'Banana')],
+      emptyItems: const [SelectOption('apple', 'Green apple')],
+      initial: const ['apple'],
+    );
+    addTearDown(select.dispose);
+    addTearDown(combobox.dispose);
+    var heard = 0;
+    select.addListener(() => heard++);
+    combobox.addListener(() => heard++);
+    const renamed = [SelectOption('apple', 'Red apple')];
+    select.replaceEmptyOptions(renamed);
+    combobox.replaceEmptyOptions(renamed);
+    expect(heard, 2);
+    expect(select.selectedOptions.single.label, 'Red apple');
+    expect(combobox.selectedOptions.single.label, 'Red apple');
+  });
 }

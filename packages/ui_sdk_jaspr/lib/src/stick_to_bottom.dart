@@ -60,12 +60,24 @@ bool _editing(web.EventTarget? target) {
       el.isA<web.HTMLElement>() && (el as web.HTMLElement).isContentEditable;
 }
 
+// A custom scrollbar beside [el], like a scroll area's, as [target].
+bool _scrollbarBeside(web.Element el, web.EventTarget? target) {
+  if (target == null || !target.isA<web.Element>()) return false;
+  final bar = (target as web.Element).closest(
+    '[role="scrollbar"],[aria-hidden="true"]',
+  );
+  return bar != null &&
+      !bar.contains(el) &&
+      el.parentElement?.contains(bar) == true;
+}
+
 /// Has [log] follow [el]'s end until the returned cleanup runs, the way a
 /// chat or a build log keeps its newest line in view. It watches the rows,
 /// inside any single wrapper of their own like a scroll area's content, as
-/// they come, go and change size, hears the reader's wheel, touch and keys,
-/// and turns the browser's own scroll anchoring off on [el], which would
-/// fight the following.
+/// they come, go and change size, hears the reader's wheel, touch, keys and
+/// presses, also on a scrollbar beside [el], and turns the browser's own scroll anchoring off on [el], which would
+/// fight the following. A scroll up without any such input goes back to the
+/// end, so call [StickToBottom.release] before scrolling up from code.
 void Function() connectStickToBottom(
   StickToBottom<web.Element> log,
   web.HTMLElement el,
@@ -98,10 +110,50 @@ void Function() connectStickToBottom(
   );
   watch();
   observeRows();
-  final scroll = ((web.Event _) => log.scrolled()).toJS;
-  final wheel = ((web.WheelEvent e) => log.wheel(e.deltaY.toDouble())).toJS;
-  final touch = ((web.Event _) => log.touchMove()).toJS;
+  // Only the reader lets go: a scroll up with no input near it is none of
+  // theirs, like the position the browser cuts short when content shrinks and
+  // grows back within one frame.
+  Duration? inputAt;
+  final clock = Stopwatch()..start();
+  var pressed = false;
+  void input() => inputAt = clock.elapsed;
+  bool reading() {
+    final at = inputAt;
+    return pressed ||
+        at != null && clock.elapsed - at < const Duration(seconds: 1);
+  }
+
+  final scroll = ((web.Event _) => log.scrolled(fromReader: reading())).toJS;
+  final wheel = ((web.WheelEvent e) {
+    input();
+    log.wheel(e.deltaY.toDouble());
+  }).toJS;
+  final touch = ((web.Event _) {
+    input();
+    log.touchMove();
+  }).toJS;
+  final press = ((web.Event e) {
+    final target = e.target;
+    if (target != null &&
+            target.isA<web.Node>() &&
+            el.contains(target as web.Node) ||
+        _scrollbarBeside(el, target)) {
+      pressed = true;
+      input();
+    }
+  }).toJS;
+  final lift = ((web.Event _) {
+    if (!pressed) return;
+    pressed = false;
+    input();
+  }).toJS;
+  final wheelBeside = ((web.Event e) {
+    if (_scrollbarBeside(el, e.target)) input();
+  }).toJS;
+  // Focus moving to a row scrolls too.
+  final focus = ((web.Event _) => input()).toJS;
   final key = ((web.KeyboardEvent e) {
+    input();
     if (!isKeyEvent(e)) return;
     log.keydown(
       e.key,
@@ -114,6 +166,13 @@ void Function() connectStickToBottom(
   el.addEventListener('wheel', wheel, passive);
   el.addEventListener('touchmove', touch, passive);
   el.addEventListener('keydown', key);
+  el.addEventListener('focusin', focus);
+  final doc = el.ownerDocument!;
+  final capture = web.AddEventListenerOptions(capture: true, passive: true);
+  doc.addEventListener('pointerdown', press, capture);
+  doc.addEventListener('pointerup', lift, capture);
+  doc.addEventListener('pointercancel', lift, capture);
+  doc.addEventListener('wheel', wheelBeside, capture);
   final disconnect = log.connect(_DomScroller(el));
   return () {
     sizes.disconnect();
@@ -122,6 +181,11 @@ void Function() connectStickToBottom(
     el.removeEventListener('wheel', wheel, passive);
     el.removeEventListener('touchmove', touch, passive);
     el.removeEventListener('keydown', key);
+    el.removeEventListener('focusin', focus);
+    doc.removeEventListener('pointerdown', press, capture);
+    doc.removeEventListener('pointerup', lift, capture);
+    doc.removeEventListener('pointercancel', lift, capture);
+    doc.removeEventListener('wheel', wheelBeside, capture);
     disconnect();
   };
 }

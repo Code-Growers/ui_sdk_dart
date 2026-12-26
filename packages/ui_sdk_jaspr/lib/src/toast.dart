@@ -169,14 +169,16 @@ class _Region extends State<SdkToastRegion> {
     if (rendersOnClient(context)) region.addListener(refresh);
   }
 
+  late final shortcutRegion = ToastShortcutRegion(
+    keys: () => component.shortcut,
+    newest: () => region.visible.firstOrNull?.order,
+    focused: () => root?.contains(web.document.activeElement) == true,
+  );
   late final shortcut = ((web.KeyboardEvent e) {
     if (!isKeyEvent(e)) return;
-    final keys = component.shortcut;
     if (e.defaultPrevented ||
-        keys == null ||
         e.repeat ||
-        region.visible.isEmpty ||
-        !matchesToastShortcut(shortcutPress(e), keys, apple: appleShortcuts)) {
+        !shortcutRegion.takes(shortcutPress(e), apple: appleShortcuts)) {
       return;
     }
     e.preventDefault();
@@ -225,6 +227,7 @@ class _Region extends State<SdkToastRegion> {
     listen();
     if (kIsWeb) {
       input.attach();
+      shortcutRegion.attach();
       web.document.addEventListener('keydown', shortcut);
       web.document.addEventListener('visibilitychange', visibility);
       web.window.addEventListener('blur', blur);
@@ -260,6 +263,7 @@ class _Region extends State<SdkToastRegion> {
     if (kIsWeb) {
       input.dispose();
       releaseSwipe();
+      shortcutRegion.detach();
       web.document.removeEventListener('keydown', shortcut);
       web.document.removeEventListener('visibilitychange', visibility);
       web.window.removeEventListener('blur', blur);

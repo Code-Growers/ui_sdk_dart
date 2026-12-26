@@ -6,7 +6,7 @@ import 'package:jaspr/jaspr.dart' show BuildContext;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
-import 'dom_tree.dart' show composedParent, deepFocusedElement;
+import 'dom_tree.dart' show composedParent, deepFocusedElement, elementInTree;
 
 typedef _Carried = ({String property, String from, double remaining});
 
@@ -444,6 +444,25 @@ class DialogLayer {
     ];
   }
 
+  // The title of a dialog a modal opened inside stays live, or Chromium names
+  // that dialog "" while the modal is open.
+  static Iterable<web.Element> _ancestorTitles(web.Element panel) sync* {
+    for (
+      var node = composedParent(panel);
+      node != null;
+      node = composedParent(node)
+    ) {
+      if (!node.matches('dialog,[role="dialog"],[role="alertdialog"]')) {
+        continue;
+      }
+      final ids = node.getAttribute('aria-labelledby') ?? '';
+      for (final id in ids.split(RegExp(r'\s+'))) {
+        final title = id.isEmpty ? null : elementInTree(node, id);
+        if (title != null && node.contains(title)) yield title;
+      }
+    }
+  }
+
   static List<web.Element> get _allowed => [
     ..._liveRegions(_stack),
     ..._globalPersistent.where((el) => el.isConnected),
@@ -451,8 +470,10 @@ class DialogLayer {
             .where((l) => l._element?.isConnected == true)
             .lastOrNull
             ?._element
-        case final panel?)
+        case final panel?) ...[
       panel,
+      ..._ancestorTitles(panel),
+    ],
     for (final layer in _stack)
       ...layer._persistent.where((e) => e.isConnected),
   ];

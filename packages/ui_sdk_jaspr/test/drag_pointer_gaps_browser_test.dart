@@ -151,4 +151,54 @@ void main() {
       expect(clicks, hasLength(1));
     },
   );
+
+  // Ports of the drag-session.test.ts cases for a release the page stops.
+  for (final type in ['pointerup', 'pointercancel']) {
+    void stopRelease() => el.addEventListener(
+      type,
+      ((web.Event event) => event.stopPropagation()).toJS,
+    );
+
+    testClient('a $type that a handler in the page stops still ends a drag', (
+      tester,
+    ) async {
+      el = await handle(tester);
+      stopRelease();
+      final ends = <bool>[];
+      addTearDown(
+        bindDrag(
+          el,
+          pointer('pointerdown', 0),
+          onMove: (_) {},
+          onEnd: (_, cancelled) => ends.add(cancelled),
+        ),
+      );
+      el.dispatchEvent(pointer(type, 0));
+      expect(ends, [type == 'pointercancel']);
+    });
+
+    testClient(
+      'a $type that a handler in the page stops still ends a press waiting in startOnMove',
+      (tester) async {
+        el = await handle(tester);
+        stopRelease();
+        var picks = 0;
+        final session = PointerDragSession();
+        addTearDown(session.cancel);
+        session.startOnMove(
+          el,
+          pointer('pointerdown', 0),
+          pick: (_) {
+            picks++;
+            return true;
+          },
+          onMove: (_) {},
+          onEnd: (_, _) {},
+        );
+        el.dispatchEvent(pointer(type, 0));
+        web.document.dispatchEvent(pointer('pointermove', 20));
+        expect(picks, 0);
+      },
+    );
+  }
 }

@@ -1,6 +1,8 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/src/controller_view.dart';
@@ -116,4 +118,26 @@ void main() {
       expect(commits.single.value.x, closeTo(.6, .02));
     },
   );
+
+  for (final type in ['pointerup', 'pointercancel']) {
+    testClient("a $type that a parent stops still ends an area's drag", (
+      tester,
+    ) async {
+      final r = await mountArea(tester);
+      final pad = web.document.getElementById('pad')!;
+      pad.addEventListener(
+        type,
+        ((web.Event event) => event.stopPropagation()).toJS,
+      );
+      send(r, 'pointerdown', .1, .1);
+      send(r, 'pointermove', .6, .6);
+      pad.dispatchEvent(
+        press(type, x: r.left + r.width * .6, y: r.top + r.height * .6),
+      );
+      final released = c.value.x;
+      send(r, 'pointermove', .9, .9);
+      expect(c.value.x, released);
+      expect(c.value.x, isNot(closeTo(.9, .02)));
+    });
+  }
 }

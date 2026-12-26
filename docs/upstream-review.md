@@ -1,6 +1,6 @@
-# Upstream review through b17cfa8
+# Upstream review through 4f2cdaf
 
-The catalogue is now pinned at `b17cfa8`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...b17cfa8cc69a5a6a7e6c81c215f46ce8b252fd20)
+The catalogue is now pinned at `4f2cdaf`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...4f2cdaf3f49269d88ef98f05ed3e6a10c6364e0a)
 
 ## Covered in Dart
 
@@ -365,3 +365,35 @@ A popup in a shadow root already gets the hidden rule and the popover reset ther
 Known difference: a Dart popup removed from the page while it animates out never calls `onOpenChangeComplete(false)`, in either renderer. Upstream calls it, and since `245ae74f` a microtask after the removal, so that Solid accepts state writes from it.
 
 The Solid bindings (`29feb8b5`) have no Dart counterpart.
+
+## Upstream review through 4f2cdaf
+
+This December 26, 2026 snapshot covers [24 commits on main](https://github.com/vercel-labs/ui/compare/b17cfa8cc69a5a6a7e6c81c215f46ce8b252fd20...4f2cdaf3f49269d88ef98f05ed3e6a10c6364e0a) after `b17cfa8`. Regenerating the catalogue and primitive schemas changed only the revision headers.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `de046b65` | A Jaspr dialog keeps its title out of the inert page while a modal inside it is open, where the SDK isolates the page itself. A native modal dialog leaves no such exception to the page. |
+| `2c826f6c` | `connectStickToBottom` keeps following through a scroll up that no reader made. `StickToBottom.scrolled` takes `fromReader`, which defaults to true, so other scrollers work as before. |
+| `e959895a` | `TriggerMenuController.openTrigger` types a space before the trigger right after a word, and types nothing where the trigger can't match. |
+| `f0933cdd` | A shortcut that toast regions share goes to the region focus is in, else to the one with the newest toast, in both renderers. `ToastEntry.order` counts across toasters. |
+| `e76bc316` | Jaspr drags hear their release before a handler in the page can stop it. Flutter pointers have no such handlers. |
+| `cb24e8d9` | The `empty` slots of Select, Combobox, Autocomplete, Command and Trigger Menu are empty only while the status is idle. The finished components already waited for that. |
+| `22de135d` | A tap that focuses what it lands on leaves a Jaspr sheet still. Focus that goes elsewhere is still revealed. Flutter doesn't scroll to what a tap focuses. |
+| `bc92af06` | `Virtualizer` keeps the scroller still when a measured row across the top changes size. |
+| `07214792` | `NumberRange` steps through decimals on a grid that starts off zero, and keeps `maxOnGrid` within `max`. |
+
+These already worked in Dart. Those marked with a star have a new regression test.
+
+- `e499ba5b`*, `df68716a`*: a Jaspr popover eases back when it reopens during its exit, and stays in place when its trigger is removed.
+- `3c2124b8`*: one menu controller holds every level, so typing searches a submenu the pointer opened.
+- `e9c96811`*: a scroll from code while a Jaspr scroll-snap sheet opens goes back to the sheet's snap point.
+- `b2a9e1b2`*: a Select or Combobox value shows its new label when only the empty items rename it. The rest of that commit is about store selects of parts, which Dart doesn't have.
+- `69ac1497`: the toggle of `SdkPasswordInput` names the id of its input in server markup.
+- `4cf8634c`: a Jaspr trigger has a fixed type, and an `externalTrigger` keeps the type the app gave it.
+
+Known differences:
+
+- `5f74f36a`: a Dart `CalendarController` always has a month. Server markup shows the month of the server's clock when only today picks it, and the client replaces it with its own as it hydrates.
+- `9df194ea`: Jaspr rows have no separate text pieces for find in page, so a match scrolls to its row and not sideways within it.
+
+No Dart counterpart: readonly array types (`70b02304`), documentation tables (`4f2c7ecd`), the React placing of content (`c4e05e74`), content that renders into a detached node (`0c615fd8`), the chevron in `web.css` (`322cdfd6`) and sheet code that loads later (`4f2cdaf3`).

@@ -153,4 +153,25 @@ void main() {
     release();
     expect(inert(strip), isFalse);
   });
+
+  // Port of upstream modal-ancestor-title.test.ts.
+  test('a dialog a modal opens inside keeps the title that names it', () {
+    final (strip: _, :dialog) = page();
+    final title = web.document.createElement('h2')
+      ..id = 'edit-title'
+      ..textContent = 'Edit product';
+    final action = web.HTMLButtonElement()..textContent = 'Save';
+    dialog
+      ..setAttribute('aria-labelledby', 'edit-title')
+      ..append(title)
+      ..append(action);
+    final nested = web.HTMLDialogElement();
+    dialog.append(web.HTMLDivElement()..append(nested));
+    open(dialog);
+    final release = open(nested);
+    expect(inert(title), isFalse);
+    expect(inert(action), isTrue);
+    release();
+    expect(inert(action), isFalse);
+  });
 }

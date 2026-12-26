@@ -33,8 +33,21 @@ class NumberRange {
   final NumberSnap? snap;
 
   double get _base => min.isFinite ? min : 0;
-  double _count(double value, double grid) =>
-      double.parse(((value - _base) / grid).toStringAsPrecision(15));
+
+  // A count of steps without floating point noise. Storing the value and the
+  // base adds noise in proportion to them, like 2.99999999999997 steps from 36
+  // to 36.3, and dividing adds noise cut at the 15 digits a double holds.
+  double _count(double value, double grid) {
+    final count = (value - _base) / grid;
+    if (!count.isFinite) return count;
+    final nearest = count.roundToDouble();
+    final noise = 2 * _epsilon * (value.abs() + _base.abs()) / grid;
+    return (count - nearest).abs() <= noise
+        ? nearest
+        : double.parse(count.toStringAsPrecision(15));
+  }
+
+  static const _epsilon = 2.220446049250313e-16;
 
   double _gridValue(double count, double grid) {
     final value = _base + count * grid;
@@ -46,7 +59,9 @@ class NumberRange {
   double maxOnGrid({double? grid}) {
     final unit = grid ?? step;
     if (!max.isFinite || unit <= 0) return max;
-    return _gridValue(_count(max, unit).floorToDouble(), unit);
+    final steps = _count(max, unit).floorToDouble();
+    final top = _gridValue(steps, unit);
+    return top > max ? _gridValue(steps - 1, unit) : top;
   }
 
   /// Snaps to the grid without clamping, for the edge of a drawn interval.

@@ -573,7 +573,11 @@ final selectPrimitive =
           (_) => (role: 'separator'),
         ),
         empty: PrimitiveSlot<void, ({bool empty})>(
-          (_) => (empty: api.controller.visible.isEmpty),
+          (_) => (
+            empty:
+                api.controller.status == AsyncOptionsStatus.idle &&
+                api.controller.visible.isEmpty,
+          ),
         ),
         status:
             PrimitiveSlot<void, ({AsyncOptionsStatus status, Object? error})>(

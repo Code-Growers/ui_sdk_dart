@@ -242,6 +242,36 @@ void main() {
     },
   );
 
+  test('opening right after a word types a space before the trigger', () {
+    TriggerMenuController menu(String text, TriggerDefinition rule) {
+      final editor = TokenInputController()..insert([TokenText(text)]);
+      final c = TriggerMenuController(editor, [rule]);
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    const items = [SelectOption('ada', 'Ada')];
+    var c = menu('Hello', const TriggerDefinition('@', items: items));
+    expect(c.openTrigger(), isNotNull);
+    expect(c.editor.label, 'Hello @');
+    expect(c.open, isTrue);
+    c = menu('Hello ', const TriggerDefinition('@', items: items));
+    expect(c.openTrigger(), isNotNull);
+    expect(c.editor.label, 'Hello @');
+    // Only the start of the text matches, so nothing is typed after a word.
+    c = menu(
+      'Hello',
+      const TriggerDefinition(
+        '/',
+        items: items,
+        boundary: TriggerBoundary.start,
+      ),
+    );
+    expect(c.openTrigger(), isNull);
+    expect(c.editor.label, 'Hello');
+    expect(c.open, isFalse);
+  });
+
   test(
     'navigation begins on the first or last item when auto highlight is off',
     () {

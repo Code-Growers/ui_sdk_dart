@@ -406,6 +406,22 @@ void main() {
     );
 
     test(
+      'a scroll up nobody made, as when content shrinks and grows back in one frame, keeps following',
+      () {
+        final el = FakeScroller(100, () => 500);
+        final log = StickToBottom<Row>();
+        log.connect(el);
+        el.scrollTop = 300;
+        log.scrolled(fromReader: false);
+        expect(log.state.following, isTrue);
+        expect(el.scrollTop, 400);
+        el.scrollTop = 300;
+        log.scrolled();
+        expect(log.state.following, isFalse);
+      },
+    );
+
+    test(
       'a key a field or a widget inside uses keeps following, and one for the scroller lets go',
       () {
         final el = FakeScroller(100, () => 500);

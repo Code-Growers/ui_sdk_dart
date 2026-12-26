@@ -641,4 +641,73 @@ void main() {
       );
     }
   });
+
+  // Ports of the upstream popover spec cases for a removed trigger and a
+  // reopen during the exit.
+  testClient('an open popover stays where it was when its trigger is removed', (
+    tester,
+  ) async {
+    final c = PopoverController<void, void>();
+    tester.pumpComponent(
+      div(
+        attributes: {'style': 'padding:120px 0 0 90px'},
+        [
+          SdkPopover<void, void>(
+            id: 'p',
+            label: 'Options',
+            trigger: 'Open',
+            controller: c,
+            content: (_) => span([.text('Body')]),
+          ),
+        ],
+      ),
+    );
+    c.open();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    final panel = web.document.getElementById('p')!;
+    final before = panel.getBoundingClientRect();
+    expect(before.top, greaterThan(100));
+    web.document.getElementById('p-trigger')!.remove();
+    web.window.dispatchEvent(web.Event('resize'));
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    final after = panel.getBoundingClientRect();
+    expect((after.left, after.top), (before.left, before.top));
+  });
+
+  testClient('a popover reopened while it transitions out eases back', (
+    tester,
+  ) async {
+    _css('''
+#p { transition: opacity 2s linear }
+#p[data-closed] { opacity: 0 }
+''');
+    final c = PopoverController<void, void>();
+    tester.pumpComponent(
+      SdkPopover<void, void>(
+        id: 'p',
+        label: 'Options',
+        trigger: 'Open',
+        controller: c,
+        content: (_) => span([.text('Body')]),
+      ),
+    );
+    c.open();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    final panel = web.document.getElementById('p')!;
+    for (final motion in panel.getAnimations().toDart) {
+      motion.finish();
+    }
+    double opacity() =>
+        double.parse(web.window.getComputedStyle(panel).opacity);
+    expect(opacity(), 1);
+    c.close();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    _transitions(panel, 'opacity').single.currentTime = 1000.toJS;
+    final before = opacity();
+    expect(before, closeTo(.5, .1));
+    c.open();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(opacity(), inInclusiveRange(before - .05, before + .3));
+    expect(_transitions(panel, 'opacity'), hasLength(1));
+  });
 }

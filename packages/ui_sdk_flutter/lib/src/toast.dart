@@ -152,13 +152,16 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  late final shortcutRegion = ToastShortcutRegion(
+    keys: () =>
+        widget.shortcutKeys ?? widget.shortcut?.keyLabel.replaceAll(' ', ''),
+    newest: () => region.visible.firstOrNull?.order,
+    focused: () => scope.hasFocus,
+  );
+
   bool shortcut(KeyEvent e) {
-    final keys =
-        widget.shortcutKeys ?? widget.shortcut?.keyLabel.replaceAll(' ', '');
     if (e is! KeyDownEvent ||
-        keys == null ||
-        region.visible.isEmpty ||
-        !matchesToastShortcut(shortcutPress(e), keys, apple: appleShortcuts)) {
+        !shortcutRegion.takes(shortcutPress(e), apple: appleShortcuts)) {
       return false;
     }
     if (scope.hasFocus) {
@@ -175,6 +178,7 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
     super.initState();
     listen();
     WidgetsBinding.instance.addObserver(this);
+    shortcutRegion.attach();
     HardwareKeyboard.instance.addHandler(shortcut);
   }
 
@@ -214,6 +218,7 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
   void dispose() {
     releasePlacement?.call();
     observation.dispose();
+    shortcutRegion.detach();
     HardwareKeyboard.instance.removeHandler(shortcut);
     WidgetsBinding.instance.removeObserver(this);
     region.dispose();

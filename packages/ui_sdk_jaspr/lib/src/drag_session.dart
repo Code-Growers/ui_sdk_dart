@@ -103,8 +103,9 @@ class DomDragSession {
     _pointer = e.pointerId;
     _dragged = false;
     web.document.addEventListener('pointermove', _move, capture.toJS);
-    web.document.addEventListener('pointerup', _up, capture.toJS);
-    web.document.addEventListener('pointercancel', _up, capture.toJS);
+    // Heard before a handler in the page can stop it and leave the drag running.
+    web.document.addEventListener('pointerup', _up, true.toJS);
+    web.document.addEventListener('pointercancel', _up, true.toJS);
     web.document.addEventListener('keydown', _key, true.toJS);
     web.window.addEventListener('blur', _blur);
     return true;
@@ -137,8 +138,8 @@ class DomDragSession {
     _pointer = null;
     _owner.release();
     web.document.removeEventListener('pointermove', _move, capture.toJS);
-    web.document.removeEventListener('pointerup', _up, capture.toJS);
-    web.document.removeEventListener('pointercancel', _up, capture.toJS);
+    web.document.removeEventListener('pointerup', _up, true.toJS);
+    web.document.removeEventListener('pointercancel', _up, true.toJS);
     web.document.removeEventListener('keydown', _key, true.toJS);
     web.window.removeEventListener('blur', _blur);
     _endEvent = event;

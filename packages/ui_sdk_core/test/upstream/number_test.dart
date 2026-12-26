@@ -69,6 +69,37 @@ void main() {
       expect(cents.snapToStep(98765432101.23), 98765432101.23);
       expect(cents.stepBy(98765432101.23, 1), 98765432101.24);
     });
+
+    test('steps through decimals on a grid that starts off zero', () {
+      const range = NumberRange(min: 36, max: 40, step: .1);
+      double from(double value, int direction, int count) {
+        for (var i = 0; i < count; i++) {
+          value = range.stepBy(value, direction);
+        }
+        return value;
+      }
+
+      expect(from(36, 1, 4), 36.4);
+      expect(from(36, 1, 40), 40);
+      expect(from(37, -1, 4), 36.6);
+      expect(from(37, -1, 10), 36);
+    });
+
+    test('reaches a decimal max on a grid that starts off zero', () {
+      const range = NumberRange(min: 88, max: 90.6, step: .1);
+      expect(range.maxOnGrid(), 90.6);
+      expect(range.snapToStep(90.6), 90.6);
+    });
+
+    test('keeps the top of the grid within a large max', () {
+      const range = NumberRange(
+        min: 77496,
+        max: 2017983360.7879956,
+        step: .001,
+      );
+      expect(range.maxOnGrid(), 2017983360.787);
+      expect(range.snapToStep(range.max), 2017983360.787);
+    });
   });
 
   group('formatting', () {

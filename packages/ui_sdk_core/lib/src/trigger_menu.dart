@@ -202,6 +202,26 @@ TriggerMatch? findTriggerMatch(
   return null;
 }
 
+// What to type at [at] for [char] to match there: the trigger, after a space
+// where its boundary needs one. Null when neither matches.
+String? _triggerInsertion(
+  String text,
+  int at,
+  List<TriggerDefinition> rules,
+  String char,
+) {
+  final before = text.substring(0, at);
+  for (final insertion in [char, ' $char']) {
+    final match = findTriggerMatch(
+      before + insertion,
+      at + insertion.length,
+      rules,
+    );
+    if (match?.rule.trigger == char) return insertion;
+  }
+  return null;
+}
+
 typedef EditorSelection = ({int start, int end});
 
 enum EditorChange {
@@ -411,7 +431,8 @@ class TriggerMenuController with ControllerNotifications {
   }
 
   /// Inserts the trigger at the caret when needed and follows the disclosure
-  /// until it closes. A pre-cancelled [signal] leaves the editor alone and
+  /// until it closes. Right after a word, a space goes before the trigger, and
+  /// where it still couldn't match, nothing is typed. A pre-cancelled [signal] leaves the editor alone and
   /// resolves with [reason]. An unavailable trigger returns null.
   Future<TriggerMenuReason>? openTrigger({
     String? trigger,
@@ -433,8 +454,11 @@ class TriggerMenuController with ControllerNotifications {
       }
       final at = selection.end;
       final current = findTriggerMatch(_text, at, rules);
-      if (current?.rule.trigger != char && !_write(at, at, TokenText(char))) {
-        return null;
+      if (current?.rule.trigger != char) {
+        final insertion = _triggerInsertion(_text, at, rules, char);
+        if (insertion == null || !_write(at, at, TokenText(insertion))) {
+          return null;
+        }
       }
       reopen(reason: reason);
     }

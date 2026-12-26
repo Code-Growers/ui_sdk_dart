@@ -1,3 +1,12 @@
+## 0.1.0-dev.23
+
+- When several toast regions share a shortcut, like the default F6, it moves focus to the region with the newest toast. In a region that has focus, it still goes back out.
+- A drag ends when its pointer lifts or the browser cancels it, also inside a parent that stops `pointerup` or `pointercancel`.
+- A sheet stays still when a tap focuses what it lands on.
+- A dialog keeps its accessible name while a modal inside it is open.
+- `connectStickToBottom` keeps following through a scroll up that no reader made, like when content shrinks and grows back within one frame. Call `release()` before you scroll the log up from code.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.22.
+
 ## 0.1.0-dev.22
 
 - Add `SdkObservationRecord`, which says which record the controls inside it show. Put it around controls that leave the page and come back, or keep their controllers, so that an undo still finds them. For native controls, put the id in `data-agent-record` on an element around them.

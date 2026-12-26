@@ -550,8 +550,12 @@ abstract class SuggestionsApi<O, S, C extends SuggestionsController> {
     labelledBy: _groupLabels.labelledBy(group, '$id-group-$group-label'),
   );
   ({String id}) _groupLabel(String group) => (id: '$id-group-$group-label');
-  ({bool empty}) _empty() =>
-      (empty: _controller.isOpen && _controller.listRows.isEmpty);
+  ({bool empty}) _empty() => (
+    empty:
+        _controller.isOpen &&
+        _controller.status == AsyncOptionsStatus.idle &&
+        _controller.listRows.isEmpty,
+  );
   _Status _status() =>
       (status: _controller.status, error: _controller.loadError);
 }

@@ -206,7 +206,12 @@ class StickToBottom<R extends Object> with ControllerNotifications {
   }
 
   /// Reads a scroll, the reader's or the platform's.
-  void scrolled() {
+  ///
+  /// Pass false for [fromReader] when no input of the reader came near it, as
+  /// when the platform cuts the position short because content shrinks and
+  /// grows back within one frame. A scroll up like that goes back to the end
+  /// while following. Call [release] before scrolling up from code.
+  void scrolled({bool fromReader = true}) {
     final el = _scroller;
     if (el == null) return;
     final top = el.scrollTop;
@@ -216,6 +221,11 @@ class StickToBottom<R extends Object> with ControllerNotifications {
       // Its own scroll, or the platform finishing it smoothly.
       if (atBottom) _ours = null;
     } else if (top < _lastTop - 1 && !atBottom) {
+      if (_state.following && !fromReader) {
+        _toEnd(el);
+        _lastTop = el.scrollTop;
+        return;
+      }
       _set(following: false);
     } else if (atBottom) {
       _set(following: true);

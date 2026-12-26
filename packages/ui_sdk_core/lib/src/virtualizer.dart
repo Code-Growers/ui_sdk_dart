@@ -139,11 +139,13 @@ class Virtualizer with ControllerNotifications {
       _measured[entry.key] = size;
       final delta = size - (_starts[index + 1] - _starts[index]);
       if (delta == 0) continue;
-      if (_viewport > 0 &&
-          _starts[index] + scrollMargin < _offset &&
-          !(_landedOnEstimates && firstMeasurement)) {
-        anchorShift += delta;
-      }
+      // A row above the top moves what's in view, so the offset moves with it.
+      // A measured row across the top grows at its end, below the top, like
+      // content opening inside it.
+      final above = firstMeasurement
+          ? _starts[index] + scrollMargin < _offset && !_landedOnEstimates
+          : _starts[index + 1] + scrollMargin <= _offset;
+      if (_viewport > 0 && above) anchorShift += delta;
       deltas[index] = delta;
       first = math.min(first, index);
     }

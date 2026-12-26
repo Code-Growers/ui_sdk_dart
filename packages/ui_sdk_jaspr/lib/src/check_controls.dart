@@ -5,12 +5,12 @@ import 'client_render.dart';
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
     show
+        observationOffLimits,
         nativeAccessibleName,
         observationRootName,
         nativeObservationSections,
         observationSecret,
         observationItemDisabled;
-import 'dom_tree.dart' show composedClosest;
 import 'fieldset_state.dart';
 import 'primitive.dart';
 
@@ -294,7 +294,7 @@ class _CheckState<T> extends State<_Check<T>> {
         final node = root.currentNode;
         if (component.secret || observationSecret(node)) return null;
         if (node == null) return component.id;
-        if (composedClosest(node, '[data-agent-hidden]') != null) return null;
+        if (observationOffLimits(node)) return null;
         return component.id ?? nativeAccessibleName(node);
       },
       resolveSections: () => nativeObservationSections(root.currentNode),

@@ -8,7 +8,7 @@ import 'dom_tree.dart';
 const _privateNameSource = '[data-agent-secret], [data-agent-hidden]';
 
 String _agentText(web.Element? source, {bool rendered = false}) {
-  if (source == null || composedClosest(source, _privateNameSource) != null) {
+  if (source == null || markedClosest(source, _privateNameSource) != null) {
     return '';
   }
   final excluded = rendered
@@ -83,7 +83,7 @@ String _labelledByText(web.Element el) => [
   ))
     if (id.isNotEmpty)
       if (elementInTree(el, id) case final label?
-          when composedClosest(label, _privateNameSource) == null)
+          when markedClosest(label, _privateNameSource) == null)
         label.getAttribute('aria-label') ?? _contentRaw(label, labelling: true),
 ].join(' ');
 
@@ -119,7 +119,7 @@ bool _apart(web.Element el, String name) {
 String _contentName(web.Element el) => _collapse(_contentRaw(el));
 
 String _contentRaw(web.Element el, {bool labelling = false, bool? hidden}) {
-  if (composedClosest(el, _privateNameSource) != null) return '';
+  if (markedClosest(el, _privateNameSource) != null) return '';
   // Whether the element is hidden matters only for its child elements, so
   // text alone reads no styles.
   bool? hiddenSelf = hidden;
@@ -158,7 +158,7 @@ String _explicitAccessibleName(web.Element node) {
 /// A composite's name comes from its root. Its options and panel content may
 /// have their own names, even when there is only one item.
 String? observationRootName(web.HTMLElement? root, String? fallback) {
-  if (root != null && composedClosest(root, _privateNameSource) != null) {
+  if (root != null && markedClosest(root, _privateNameSource) != null) {
     return null;
   }
   final name = root == null ? fallback ?? '' : _explicitAccessibleName(root);
@@ -171,7 +171,7 @@ String? primitiveObservationName(Map<String, Set<web.HTMLElement>> parts) {
   final panels = parts['content'] ?? const <web.HTMLElement>{};
   final items = parts['item'] ?? const <web.HTMLElement>{};
   String? nameOf(web.HTMLElement? node, {bool allowText = false}) {
-    if (node == null || composedClosest(node, _privateNameSource) != null) {
+    if (node == null || markedClosest(node, _privateNameSource) != null) {
       return null;
     }
     final value = allowText
@@ -293,15 +293,12 @@ void Function(String) agentMarkWarning = print;
 
 /// What a person must approve before an agent acts on [node]: the nearest
 /// `data-agent-confirm` around it, or around the place its portal was declared.
-String? agentConfirm(web.Element? node) {
-  while (node != null) {
-    final marked = composedClosest(node, '[data-agent-confirm]');
-    if (marked != null) return marked.getAttribute('data-agent-confirm');
-    final host = composedClosest(node, '[data-portal-host]');
-    node = host == null ? null : portalSources[host];
-  }
-  return null;
-}
+String? agentConfirm(web.Element? node) => node == null
+    ? null
+    : markedClosest(
+        node,
+        '[data-agent-confirm]',
+      )?.getAttribute('data-agent-confirm');
 
 const _choices =
     '[role=option], [role=treeitem], [role=radio], [role=tab], option';
@@ -329,17 +326,38 @@ Set<String> agentInnerConfirms(web.Element item) {
   return marks;
 }
 
-bool observationSecret(web.HTMLElement? node) => node == null
-    ? kIsWeb
-    : composedClosest(node, '[data-agent-secret]') != null;
+bool observationSecret(web.Element? node) =>
+    node == null ? kIsWeb : markedClosest(node, '[data-agent-secret]') != null;
+
+/// Whether agents may not see or change [node], by a mark on it, around it or
+/// around the place its portal was declared.
+bool observationOffLimits(web.Element? node) =>
+    node != null && markedClosest(node, '[data-agent-hidden]') != null;
+
+/// The fields that were a password, by the id and name they had then. A
+/// renderer can use the element for another field later.
+final _passwords = Expando<String>();
 
 bool sensitiveObservationInput(web.HTMLElement? node) =>
     observationSecret(node) ||
     node != null &&
-        (node.getAttribute('type')?.toLowerCase() == 'password' ||
+        (_holdsPassword(node) ||
             sensitiveAutofill(
               (node.getAttribute('autocomplete') ?? '').split(RegExp(r'\s+')),
             ));
+
+/// Whether [node] is a password, or was one until its page showed the text.
+bool _holdsPassword(web.Element node) {
+  final field = '${node.id}\n${node.getAttribute('name')}';
+  if (node.getAttribute('type')?.toLowerCase() == 'password') {
+    _passwords[node] = field;
+  }
+  return _passwords[node] == field;
+}
+
+/// The elements whose controls keep what they show from agents without a mark
+/// on the page.
+final privateElements = <Iterable<web.Element> Function()>{};
 
 bool observationItemDisabled(web.HTMLElement? group, String id) {
   if (group == null) return kIsWeb;
@@ -350,7 +368,7 @@ bool observationItemDisabled(web.HTMLElement? group, String id) {
 }
 
 List<String> nativeObservationSections(web.Element? node) {
-  if (node == null || composedClosest(node, _privateNameSource) != null) {
+  if (node == null || markedClosest(node, _privateNameSource) != null) {
     return const [];
   }
   final sections = <String>[];
@@ -407,16 +425,15 @@ String? popupObservationRow(
       : parts.isEmpty
       ? [root]
       : parts;
-  if (anchors.any(
-    (node) => composedClosest(node, _privateNameSource) != null,
-  )) {
+  if (anchors.any((node) => markedClosest(node, _privateNameSource) != null)) {
     return null;
   }
   const records = 'li, tr, [role=row], [role=listitem]';
   final rows = {for (final node in anchors) composedClosest(node, records)};
   final row = rows.singleOrNull;
   if (row == null ||
-      composedClosest(row, 'thead, $_privateNameSource, [hidden]') != null ||
+      markedClosest(row, _privateNameSource) != null ||
+      composedClosest(row, 'thead, [hidden]') != null ||
       row.querySelector(':scope > :not(th):not([role=columnheader])') == null &&
           row.childElementCount > 0) {
     return null;
@@ -430,6 +447,7 @@ String? popupObservationRow(
       own.add(labels.item(i) as web.Element);
     }
   }
+  final unmarked = {for (final read in privateElements) ...read()};
   final words = <String>[];
   void visit(web.Node node) {
     if (node.nodeType == 3) {
@@ -440,6 +458,7 @@ String? popupObservationRow(
     if (node.isA<web.Element>()) {
       final el = node as web.Element;
       if (own.contains(el) ||
+          unmarked.contains(el) ||
           el.matches(
             '$_privateNameSource, [hidden], [aria-hidden=true], input, select, textarea, script, style, template',
           )) {
@@ -465,9 +484,12 @@ bool visibleObservationChoice(
   bool includeSecret = false,
 }) {
   final marks = includeSecret ? '[data-agent-hidden]' : _privateNameSource;
-  final excluded =
-      '$marks, [inert], [hidden], [aria-hidden=true], [data-ending-style]';
-  if (composedClosest(node, excluded) != null) return false;
+  const unseen = '[inert], [hidden], [aria-hidden=true], [data-ending-style]';
+  final excluded = '$marks, $unseen';
+  if (markedClosest(node, marks) != null ||
+      composedClosest(node, unseen) != null) {
+    return false;
+  }
   final style = web.window.getComputedStyle(node);
   if (style.display != 'contents') {
     return style.visibility == 'visible' && node.getClientRects().length > 0;
@@ -505,7 +527,7 @@ String nativeAccessibleName(web.HTMLElement node) {
   if (named.isNotEmpty) return named;
   if (node.tagName == 'INPUT') {
     final input = node as web.HTMLInputElement;
-    if (composedClosest(node, _privateNameSource) == null &&
+    if (markedClosest(node, _privateNameSource) == null &&
         const {'button', 'submit', 'reset'}.contains(input.type)) {
       return input.value.trim();
     }

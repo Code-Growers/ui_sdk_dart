@@ -122,6 +122,7 @@ class CheckboxGroupApi {
       _members.clear();
       _focus = null;
       _order = null;
+      renderedDisabled = null;
     });
   }
 
@@ -136,6 +137,12 @@ class CheckboxGroupApi {
   int Function(CheckApi<Object?> a, CheckApi<Object?> b)? _order;
 
   List<String> get value => controller.value;
+
+  /// Whether the group's selection, and that of its checkboxes, is private.
+  bool get secret => _context.observationSecret;
+
+  /// Whether agents may not see or change the group, nor its checkboxes.
+  bool get offLimits => _context.observationOffLimits;
   bool get disabled =>
       _context.options.disabled || controller.disabled || _context.formDisabled;
   bool get readOnly => _context.options.readOnly || controller.readOnly;
@@ -182,6 +189,34 @@ class CheckboxGroupApi {
       _members.any(
         (m) => !m._parent && m._groupValue == value && m._ownDisabled,
       );
+
+  /// The values of the grouped checkboxes the page disables on its own, like
+  /// in a disabled fieldset. Sampled for each action of an agent.
+  Iterable<String> Function()? renderedDisabled;
+
+  /// The checkboxes an agent can't change: those it may not see, by a mark
+  /// the group doesn't have, and those the page disables.
+  Set<String> _blockedItems() {
+    final private = secret;
+    return {
+      ...?renderedDisabled?.call(),
+      for (final member in _members)
+        if (!member._parent &&
+            member._groupValue.isNotEmpty &&
+            (member._context.observationOffLimits ||
+                !private && member._context.observationSecret))
+          member._groupValue,
+    };
+  }
+
+  /// Whether every checkbox an agent can change holds what it set them all to.
+  bool _tookAll(Object? next) {
+    final blocked = _blockedItems();
+    return blocked.isNotEmpty &&
+        allValues
+            .where((v) => !blocked.contains(v))
+            .every((v) => isChecked(v) == (next == CheckState.checked));
+  }
 
   CheckState get parentState => _parentState(value);
   CheckState _parentState(List<String> values) {
@@ -272,6 +307,8 @@ class CheckboxGroupApi {
   /// What the checkboxes a [step] on the group changes need approved, when
   /// [_choices] leaves them out, like a hidden one.
   Iterable<String> _stepConfirms(AgentStep step) {
+    // Which ones a private group holds is never said, so a step counts all.
+    if (secret) return {...allValues, ...members}.expand(_confirmsOf);
     final input = step.arguments.firstOrNull;
     final next = switch (step.action) {
       'setValue' => agentStringList(input),
@@ -367,11 +404,16 @@ class CheckboxGroupApi {
 
   /// Checks or clears every value a parent checkbox controls. Disabled
   /// checkboxes keep their state, and values outside [allValues] drop out
-  /// either way.
+  /// either way. For an agent, checkboxes it can't see or change on the page
+  /// keep theirs too.
   bool setAll(bool checked, {CheckReason reason = CheckReason.imperative}) {
-    final kept = controller.latestValue.where(_locked);
+    final blocked = currentChangeSource == ChangeSource.agent
+        ? _blockedItems()
+        : const <String>{};
+    bool keeps(String v) => blocked.contains(v) || _locked(v);
+    final kept = controller.latestValue.where(keeps);
     return setValue(
-      checked ? [...kept, ...allValues.where((v) => !_locked(v))] : kept,
+      checked ? [...kept, ...allValues.where((v) => !keeps(v))] : kept,
       reason: reason,
     );
   }
@@ -426,12 +468,18 @@ class CheckboxGroupApi {
     final keys = agentStringList(input);
     if (keys == null || keys.toSet().length != keys.length) return null;
     final known = {...allValues, ...members};
-    if (keys.any((key) => !known.contains(key) && !isChecked(key))) {
+    if (keys.any(
+      (key) => !known.contains(key) && (secret || !isChecked(key)),
+    )) {
       return null;
     }
-    // Disabled checkboxes keep their state.
+    // Disabled checkboxes and those hidden from agents keep their state.
+    final blocked = _blockedItems();
     for (final key in {...keys, ...value}) {
-      if (_locked(key) && keys.contains(key) != isChecked(key)) return null;
+      if ((_locked(key) || blocked.contains(key)) &&
+          keys.contains(key) != isChecked(key)) {
+        return null;
+      }
     }
     return keys;
   }
@@ -444,15 +492,18 @@ class CheckboxGroupApi {
             final keys = _parse(args.single);
             if (keys == null) return false;
             setValue(keys);
-            return value.toSet().containsAll(keys) &&
-                keys.toSet().containsAll(value);
+            // Whether a private group took it says what it held before.
+            return secret ||
+                value.toSet().containsAll(keys) &&
+                    keys.toSet().containsAll(value);
           },
           'setAll': (args) {
             if (args.length != 1 || args.single is! bool) return false;
             final checked = args.single as bool;
             setAll(checked);
+            final blocked = _blockedItems();
             return allValues
-                .where((v) => !_locked(v))
+                .where((v) => !_locked(v) && !blocked.contains(v))
                 .every((v) => isChecked(v) == checked);
           },
         };
@@ -484,6 +535,10 @@ final checkboxGroupPrimitive =
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),
       agentStepConfirms: (api, step) => api._stepConfirms(step),
+      secretOptions: (options) => options.controller?.secret == true,
+      canReplaceSecretSelection: (api) =>
+          api._blockedItems().isEmpty &&
+          !{...api.allValues, ...api.members}.any(api._locked),
       parts: (context, api) => (
         group: PrimitiveSlot<void, CheckboxGroupState>(
           (_) => (

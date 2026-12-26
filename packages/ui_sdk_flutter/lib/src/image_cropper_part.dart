@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+import 'host_privacy.dart';
 import 'image_cropper.dart';
 import 'primitive.dart';
 
@@ -15,13 +16,18 @@ class SdkImageCropperPart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final api = imageCropperPrimitive.of(context).api, options = api.options;
-    return SdkImageCropper(
-      label: options.label,
-      image: image ?? NetworkImage(options.src),
-      controller: api.controller,
-      showGrid: showGrid,
-      observe: false,
+    final instance = imageCropperPrimitive.of(context),
+        api = instance.api,
+        options = api.options;
+    return HostPrivacy(
+      host: instance.context,
+      child: SdkImageCropper(
+        label: options.label,
+        image: image ?? NetworkImage(options.src),
+        controller: api.controller,
+        showGrid: showGrid,
+        observe: false,
+      ),
     );
   }
 }

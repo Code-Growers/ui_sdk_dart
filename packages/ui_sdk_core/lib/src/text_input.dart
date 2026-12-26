@@ -21,6 +21,15 @@ class InputController with ControllerNotifications {
   String get value => _value;
   late final _latest = LatestValue<String>(() => _value);
   final _observers = <ObservedControl>{};
+  bool _password = false;
+
+  /// Whether a field for this text was a password. It stays private for
+  /// agents while the field shows it.
+  bool get holdsPassword => _password || this is PasswordController;
+
+  /// Notes that a field for this text is a password now. A renderer calls it
+  /// while the field hides what a person types.
+  void notePassword() => _password = true;
   bool get filled => value.isNotEmpty;
   bool setValue(
     String text, {
@@ -152,12 +161,13 @@ class InputObservationBinding with ObservationPlacement {
     bool Function()? resolveSecret,
     String? Function()? resolvePlaceholder,
   }) {
+    _entry?.noteHeld();
     _locked = locked;
     _resolveSecret = resolveSecret;
     _resolvePlaceholder = resolvePlaceholder;
     final identity = (registry, controller, component, label, secret);
     if (identity == _identity) return;
-    dispose();
+    _dispose(private: secret);
     _identity = identity;
     if (registry == null) return;
     final entry = registry.attach(
@@ -167,8 +177,12 @@ class InputObservationBinding with ObservationPlacement {
       resolveRow: currentRow,
       label: label,
       secret: secret || controller is PasswordController,
-      resolveSecret: () => isInSecretScope() || _resolveSecret?.call() == true,
+      resolveSecret: () =>
+          controller.holdsPassword ||
+          isInSecretScope() ||
+          _resolveSecret?.call() == true,
       hidden: isInHiddenScope,
+      placement: this,
       resolveConfirm: () => surroundingConfirm?.call(),
       // What a person must approve stops at what covers it meanwhile.
       inert: () =>
@@ -202,10 +216,11 @@ class InputObservationBinding with ObservationPlacement {
     controller._observers.add(entry);
   }
 
-  void dispose() {
+  void dispose() => _dispose();
+  void _dispose({bool private = false}) {
     if (_entry case final entry?) {
       _identity?.$2._observers.remove(entry);
-      entry.detach();
+      entry.detach(private: private);
     }
     _entry = null;
     _identity = null;

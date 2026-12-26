@@ -152,6 +152,7 @@ class PrimitiveDefinition<O, S, A, P> {
     this.agentStepItems,
     this.secretOptions,
     this.privateParent,
+    this.offLimitsParent,
     this.canReplaceSecretSelection,
     this.bindings,
     this.keyOf,
@@ -211,6 +212,10 @@ class PrimitiveDefinition<O, S, A, P> {
 
   /// A private enclosing control also redacts the names of its individual members.
   final bool Function(O options)? privateParent;
+
+  /// An enclosing control that is off limits for agents keeps its individual
+  /// members off limits too.
+  final bool Function(O options)? offLimitsParent;
   final bool Function(A api)? canReplaceSecretSelection;
   final String? observedKey;
   final bool Function(A api, S value)? restore;
@@ -277,6 +282,11 @@ class PrimitiveContext<O, S> with ControllerNotifications {
   bool get formDisabled => _formDisabled;
   late final bool Function() _readSecret;
   bool get observationSecret => !mounted || _readSecret();
+  late final bool Function() _readOffLimits;
+
+  /// Whether agents may not see or change it, by its own mark, the region
+  /// around it or the control it belongs to.
+  bool get observationOffLimits => _readOffLimits();
 
   /// What a person must approve before an agent acts on it, from its own mark
   /// or the region around it, for the group it belongs to.
@@ -447,6 +457,11 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
         resolveRenderedSecret?.call() == true ||
         definition.secretOptions?.call(context.options) == true ||
         definition.privateParent?.call(context.options) == true;
+    context._readOffLimits = () =>
+        _offLimits ||
+        isInOffLimitsScope() ||
+        resolveRenderedOffLimits?.call() == true ||
+        definition.offLimitsParent?.call(context.options) == true;
     setObserver(
       observer,
       label: label,
@@ -583,6 +598,10 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
   String? Function()? resolveRenderedLabel;
   bool Function()? resolveRenderedSecret;
 
+  /// Whether the renderer finds the primitive's own part off limits, like a
+  /// root with `data-agent-hidden`.
+  bool Function()? resolveRenderedOffLimits;
+
   String? _label, _confirmation;
   bool _secret = false, _offLimits = false;
   void setObserver(
@@ -601,7 +620,9 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
             confirm == _confirmation) {
       return;
     }
-    context._control?.detach();
+    context._control?.detach(
+      private: secret && !_secret || offLimits && !_offLimits,
+    );
     _registry = registry;
     _label = label;
     _secret = secret;
@@ -612,12 +633,14 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       resolvePosition: currentPosition,
       resolveSections: currentSections,
       resolveRow: currentRow,
-      resolveSecret: () => context.observationSecret,
+      resolveSecret: () => context._readSecret(),
+      resolveOffLimits: () => context._readOffLimits(),
       canReplaceSecretSelection: definition.canReplaceSecretSelection == null
           ? null
           : () => definition.canReplaceSecretSelection!(api),
       hidden: () =>
           isInHiddenScope() ||
+          resolveRenderedOffLimits?.call() == true ||
           definition.agentShown?.call(context.state) == false,
       placement: this,
       commit: definition.agentCommit == null
@@ -734,6 +757,8 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
 
   void updateOptions(O next) {
     if (!context.mounted) throw StateError('The primitive is disposed.');
+    // What it holds was private if it is so until these options.
+    context._control?.noteHeld();
     final sync = definition.sync;
     final state = sync == null ? context.state : sync(next, context.state);
     final before = context.state;

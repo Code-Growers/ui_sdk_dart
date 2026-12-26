@@ -266,6 +266,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
           'role': 'group',
           'aria-label': part.label,
           'data-slot': 'toolbar-group',
+          if (part.secret) 'data-agent-secret': '',
           if (inherited || part.disabled) 'aria-disabled': 'true',
         },
         [

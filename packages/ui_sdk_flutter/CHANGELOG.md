@@ -1,3 +1,9 @@
+## 0.1.0-dev.17
+
+- The menus of a menubar, the sliders of a color picker and an image cropper, and the month and year selects of a calendar are private when the component around them is secret or off limits. With `observe: false` on a calendar or date picker, agents don't see its selects either.
+- A password stays secret while it is shown, also when a field reveals it through `obscure`. Autofill hints for passwords, one-time codes and payment cards keep a field secret.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.19.
+
 ## 0.1.0-dev.16
 
 - The new `ToggleItem.confirm` asks a person before an agent presses or releases that toggle. `confirm` also works on combobox options and command items since 0.1.0-dev.15, which its entry left out.

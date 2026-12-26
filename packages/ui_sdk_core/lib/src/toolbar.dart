@@ -19,10 +19,14 @@ class ToolbarGroup extends ToolbarPart {
     this.label,
     Iterable<ToolbarPart> children, {
     this.disabled = false,
+    this.secret = false,
   }) : children = List.unmodifiable(children);
   final String label;
   final List<ToolbarPart> children;
   final bool disabled;
+
+  /// Keeps what the group holds from agents, like which toggle is pressed.
+  final bool secret;
 }
 
 enum ToolbarKind { button, link, input }

@@ -1,3 +1,14 @@
+## 0.1.0-dev.19
+
+- What is secret or off limits for agents stays so in more places: the results and refusals of steps, the lists of closed and off-page places, and the parts and members of a private control. Controls that nobody marked work as before.
+- The checkboxes and toggles of a secret or off-limits group are private too, also in a toolbar. A secret in the group's own controller counts as well.
+- A step that checks a whole checkbox group leaves alone the checkboxes that an agent may not see or that the page disables. One that names such a checkbox is refused.
+- A secret control lists none of its buttons, items or closed places, and a refused step on it doesn't name them.
+- The first change after a secret or off-limits mark goes doesn't tell agents the value before it. A private control that leaves the page isn't remembered with its value.
+- Passwords are secret in every field that holds a `PasswordController`, also while they are shown.
+- Headless tabs, segmented controls and radio groups leave out the items an agent may not see.
+- Add `ToolbarGroup.secret`, `offLimitsParent` to `PrimitiveDefinition`, `resolveRenderedOffLimits` to `PrimitiveInstance`, `surroundingOffLimits` and `isPlaced` to `ObservationPlacement`, `resolveOffLimits` to `attach`, `bindItemPrivacy` to the tabs and radio group, `renderedDisabled` to the checkbox group and `notePassword` to `InputController`, for renderers and custom components.
+
 ## 0.1.0-dev.18
 
 - A step reads the marks of the items it picks or takes out before it runs, also before `clear` and a menu's `press`. When a mark can't be read, a person is asked. Steps on anything unmarked run without asking, as before.

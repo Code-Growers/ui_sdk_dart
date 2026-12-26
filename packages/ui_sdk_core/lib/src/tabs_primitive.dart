@@ -227,6 +227,35 @@ class TabsApi {
     if (_context.mounted) _focus = focus;
   }
 
+  bool Function(String value)? _hiddenItem;
+  String? Function(String value)? _itemMark;
+
+  /// Leaves out the tabs agents may not see, by the renderer's marks. [confirm]
+  /// reads what a person must approve before a step takes one out.
+  void bindItemPrivacy(
+    bool Function(String value) isPrivate, {
+    String? Function(String value)? confirm,
+  }) {
+    if (!_context.mounted) return;
+    _hiddenItem = isPrivate;
+    _itemMark = confirm;
+  }
+
+  bool _isPrivate(String value) => _hiddenItem?.call(value) == true;
+
+  /// What the selected item needs approved as a [step] replaces it, when
+  /// [_choices] leaves it out.
+  Iterable<String?> _stepConfirms(AgentStep step) sync* {
+    final held = value;
+    if (step.action != 'setValue' ||
+        held == null ||
+        step.arguments.firstOrNull == held ||
+        !_isPrivate(held)) {
+      return;
+    }
+    yield _itemMark?.call(held) ?? _confirms[held];
+  }
+
   /// Supplies each tab's visible name for agents.
   void bindItemLabels(String? Function(String value) label) {
     if (_context.mounted) _label = label;
@@ -466,12 +495,13 @@ class TabsApi {
 
   Iterable<AgentItem> _choices() => [
     for (final item in items)
-      AgentItem(
-        item,
-        _label?.call(item) ?? item,
-        disabled: !isEnabled(item),
-        confirm: _confirms[item],
-      ),
+      if (!_isPrivate(item))
+        AgentItem(
+          item,
+          _label?.call(item) ?? item,
+          disabled: !isEnabled(item),
+          confirm: _confirms[item],
+        ),
   ];
 
   AgentPlaces _places() => AgentPlaces.choices(
@@ -502,9 +532,13 @@ final tabsPrimitive =
       bindings: (api) => {'tab': api._bindTab},
       observedKey: 'value',
       restore: (api, value) =>
-          value is String && api.isEnabled(value) && api.setValue(value),
+          value is String &&
+          !api._isPrivate(value) &&
+          api.isEnabled(value) &&
+          api.setValue(value),
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),
+      agentStepConfirms: (api, step) => api._stepConfirms(step),
       agentPlaces: (_, api) => api._places(),
       parts: (context, api) => (
         root: PrimitiveSlot<void, TabsRootState>(

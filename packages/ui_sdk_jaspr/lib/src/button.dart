@@ -1,7 +1,10 @@
 import 'button_element.dart';
 import 'dom_observation.dart'
-    show nativeAccessibleName, nativeObservationSections;
-import 'dom_tree.dart' show composedClosest;
+    show
+        nativeAccessibleName,
+        nativeObservationSections,
+        observationOffLimits,
+        observationSecret;
 import 'primitive.dart' show SdkObservationScope;
 import 'slot_checks.dart';
 
@@ -97,11 +100,8 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
       hidden: () {
         final control = element.node.currentNode;
         return control == null ||
-            composedClosest(
-                  control,
-                  '[data-agent-secret], [data-agent-hidden]',
-                ) !=
-                null ||
+            observationSecret(control) ||
+            observationOffLimits(control) ||
             accessibleLabel(control)?.isNotEmpty != true;
       },
       available: () => canPress,

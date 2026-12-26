@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'color_picker.dart';
+import 'host_privacy.dart';
 import 'primitive.dart';
 
 /// Hosts a typed [colorPickerPrimitive]: its area, channel sliders, text
@@ -18,14 +19,19 @@ class SdkColorPickerPart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final api = colorPickerPrimitive.of(context).api, options = api.options;
-    return SdkColorPicker(
-      label: options.label,
-      controller: api.controller,
-      swatches: options.swatches,
-      sampleColor: sampleColor,
-      eyeDropperLabel: eyeDropperLabel,
-      observe: false,
+    final instance = colorPickerPrimitive.of(context),
+        api = instance.api,
+        options = api.options;
+    return HostPrivacy(
+      host: instance.context,
+      child: SdkColorPicker(
+        label: options.label,
+        controller: api.controller,
+        swatches: options.swatches,
+        sampleColor: sampleColor,
+        eyeDropperLabel: eyeDropperLabel,
+        observe: false,
+      ),
     );
   }
 }

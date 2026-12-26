@@ -335,6 +335,9 @@ class ToggleGroupApi {
   }
 
   bool get secret => _context.observationSecret;
+
+  /// Whether agents may not see or change the group, nor its toggles.
+  bool get offLimits => _context.observationOffLimits;
   bool get disabled =>
       _context.options.disabled ||
       controller.disabled ||
@@ -387,6 +390,7 @@ final toggleGroupPrimitive =
           ? const {}
           : api.controller._agentActions(
               itemDisabled: api._blockedItems().contains,
+              secret: api.secret,
             ),
       agentItems: (_, api) => api._choices(),
       agentStepConfirms: (api, step) => api._stepConfirms(step),

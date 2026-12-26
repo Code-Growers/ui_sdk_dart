@@ -63,22 +63,27 @@ class _InputState extends State<SdkInput> {
       widget.obscure ||
       widget.controller is PasswordController ||
       sensitiveAutofill(widget.autofillHints);
-  void observe() => observation.bind(
-    registry,
-    widget.controller,
-    component: widget.controller is PasswordController
-        ? 'password-input'
-        : widget.multiline
-        ? 'textarea'
-        : 'input',
-    label: widget.label,
-    resolvePlaceholder: () => widget.placeholder,
-    locked: () => widget.disabled || widget.readOnly || inheritedDisabled,
-    secret:
-        widget.secret ||
-        widget.obscure ||
-        sensitiveAutofill(widget.autofillHints),
-  );
+  void observe() {
+    // It stays private while the page shows it as text.
+    if (widget.obscure) widget.controller.notePassword();
+    observation.bind(
+      registry,
+      widget.controller,
+      component: widget.controller is PasswordController
+          ? 'password-input'
+          : widget.multiline
+          ? 'textarea'
+          : 'input',
+      label: widget.label,
+      resolvePlaceholder: () => widget.placeholder,
+      locked: () => widget.disabled || widget.readOnly || inheritedDisabled,
+      secret:
+          widget.secret ||
+          widget.obscure ||
+          sensitiveAutofill(widget.autofillHints),
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();

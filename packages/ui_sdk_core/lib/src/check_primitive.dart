@@ -433,7 +433,10 @@ class CheckApi<T> {
             if (args.length != 1) return false;
             final next = _parse(args.single);
             return next != null &&
-                (checked == next || setChecked(next) && checked == next);
+                (checked == next ||
+                    setChecked(next) &&
+                        (checked == next ||
+                            _parent && _group?._tookAll(next) == true));
           },
         };
 
@@ -479,6 +482,8 @@ final checkboxPrimitive =
     >(
       name: 'checkbox',
       agentConfirm: (api) => api._group?._context.observationConfirm,
+      privateParent: (options) => options.group?.secret == true,
+      offLimitsParent: (options) => options.group?.offLimits == true,
       agentStepConfirms: (api, step) => api._stepConfirms(step),
       schema: primitiveSchemas['checkbox']!,
       initial: (options) => _observed(switch (options.group) {

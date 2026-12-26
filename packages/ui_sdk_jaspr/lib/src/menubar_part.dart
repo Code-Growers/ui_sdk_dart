@@ -1,6 +1,7 @@
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+import 'host_privacy.dart';
 import 'menubar.dart';
 import 'primitive.dart';
 
@@ -11,12 +12,15 @@ class SdkMenubarPart extends StatelessComponent {
 
   @override
   Component build(BuildContext context) {
-    final api = menubarPrimitive.of(context).api;
-    return SdkMenubar(
-      id: api.options.id,
-      label: api.options.label,
-      controller: api.controller,
-      observe: false,
+    final instance = menubarPrimitive.of(context), api = instance.api;
+    return HostPrivacy(
+      host: instance.context,
+      child: SdkMenubar(
+        id: api.options.id,
+        label: api.options.label,
+        controller: api.controller,
+        observe: false,
+      ),
     );
   }
 }

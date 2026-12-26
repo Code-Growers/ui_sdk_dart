@@ -4,6 +4,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
 import 'field.dart' show SdkFieldSet;
+import 'host_privacy.dart';
 import 'observation_choices.dart';
 import 'popover.dart' show PopupTriggerAnchor;
 import 'shortcuts.dart' show behindModal;
@@ -67,6 +68,11 @@ class SdkObservationScope extends InheritedWidget {
       placement.resolvePosition = () => _WidgetObservationPosition.of(context);
       final row = SdkObservationRow.of(context);
       placement.surroundingRow = () => row == null || row.isEmpty ? null : row;
+      if (HostPrivacy.of(context) case final host?) {
+        placement.surroundingSecret = () => host.observationSecret;
+        placement.surroundingOffLimits = () => host.observationOffLimits;
+        placement.surroundingHidden = placement.isInOffLimitsScope;
+      }
     }
     return context
         .dependOnInheritedWidgetOfExactType<SdkObservationScope>()
@@ -137,6 +143,30 @@ class SdkPrimitive<O, S, A, P> extends StatefulWidget {
 
 class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   late PrimitiveInstance<O, S, A, P> instance;
+
+  /// Whether the editor of a text field holds what is private without a mark.
+  /// A password stays so while its field shows it.
+  bool readsSensitive() {
+    final api = instance.api as TextInputApi;
+    EditableText? editor;
+    void collect(Element element) {
+      if (editor != null || !element.mounted) return;
+      final child = element.widget;
+      if (child is SdkPrimitive) return;
+      if (child is EditableText) {
+        editor = child;
+      } else {
+        element.visitChildren(collect);
+      }
+    }
+
+    // New options are handed over during a build, which allows only this walk.
+    if (mounted) (context as Element).visitChildren(collect);
+    if (editor?.obscureText == true) api.controller.notePassword();
+    return api.controller.holdsPassword ||
+        sensitiveAutofill(editor?.autofillHints ?? const []);
+  }
+
   void attach() {
     instance = widget.definition.create(
       widget.options,
@@ -151,6 +181,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       // without a mark takes text there as before.
       instance.surroundingInert = () =>
           widget.confirm != null && mounted && behindModal(context);
+      instance.resolveRenderedSecret = readsSensitive;
     }
     if (instance.api case AccordionApi api) {
       api.renderedChoices = () => accordionChoices(api);
@@ -176,6 +207,16 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         }
       };
     } else if (instance.api case CheckboxGroupApi api) {
+      api.renderedDisabled = () => [
+        for (final entry in _checkMembers(api))
+          if (!entry.hidden &&
+              mountedChoiceDetails(
+                    entry.element,
+                    exclude: (widget) => widget is SdkPrimitive,
+                  )?.disabled ==
+                  true)
+            entry.key,
+      ];
       // Agents read the grouped checkboxes in tree order with their names.
       api.renderedItems = () sync* {
         for (final entry in _checkMembers(api)) {
@@ -702,34 +743,42 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   }
 
   @override
-  Widget build(BuildContext context) => _PrimitiveScope<O, S, A, P>(
-    instance: instance,
-    child: _SchemaScope(
-      mountPart: instance.mountPart,
-      ancestors: const {},
-      parent: context.dependOnInheritedWidgetOfExactType<_SchemaScope>(),
-      child: switch (instance.api) {
-        final FieldSetApi api => SdkFieldSet.scope(
-          disabled: api.disabled,
-          child: widget.builder(instance),
-        ),
-        final ResizableApi api => _ResizableHost(
-          api: api,
-          parts: renderedParts,
-          child: widget.builder(instance),
-        ),
-        final ScrollAreaApi api => _ScrollAreaHost(
-          api: api,
-          child: widget.builder(instance),
-        ),
-        final CarouselApi api => _CarouselHost(
-          api: api,
-          child: widget.builder(instance),
-        ),
-        _ => widget.builder(instance),
-      },
-    ),
-  );
+  Widget build(BuildContext context) {
+    if (instance.api is TextInputApi) {
+      final current = instance;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(instance, current)) readsSensitive();
+      });
+    }
+    return _PrimitiveScope<O, S, A, P>(
+      instance: instance,
+      child: _SchemaScope(
+        mountPart: instance.mountPart,
+        ancestors: const {},
+        parent: context.dependOnInheritedWidgetOfExactType<_SchemaScope>(),
+        child: switch (instance.api) {
+          final FieldSetApi api => SdkFieldSet.scope(
+            disabled: api.disabled,
+            child: widget.builder(instance),
+          ),
+          final ResizableApi api => _ResizableHost(
+            api: api,
+            parts: renderedParts,
+            child: widget.builder(instance),
+          ),
+          final ScrollAreaApi api => _ScrollAreaHost(
+            api: api,
+            child: widget.builder(instance),
+          ),
+          final CarouselApi api => _CarouselHost(
+            api: api,
+            child: widget.builder(instance),
+          ),
+          _ => widget.builder(instance),
+        },
+      ),
+    );
+  }
 }
 
 /// Orders an authored resizable group's panels as rendered and measures the

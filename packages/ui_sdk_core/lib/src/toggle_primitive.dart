@@ -261,6 +261,7 @@ final togglePrimitive =
       restore: (api, value) => api._canAct && api.setPressed(value),
       observedKey: 'pressed',
       privateParent: (options) => options.group?.secret == true,
+      offLimitsParent: (options) => options.group?.offLimits == true,
       initial: (options) => options.group == null
           ? (options.mixed == true ||
                     (options.mixed == null &&

@@ -29,6 +29,18 @@ final result = await registry.act([
 
 Supply a renderer-appropriate `waitForNextFrame` so the registry can resolve the newly mounted control. Inspect `result.status` before reporting success. Controls can require confirmation. Pass an `allow` callback that asks the user, and keep credentials and sensitive values out of agent snapshots. Existing Jaspr native controls can opt in with `SdkDomObservation` and `data-agent-native`.
 
+## Keep something private
+
+Agents can read and operate everything in the scope that you don't mark. People use a marked control as before.
+
+- `secret` on `SdkInput`, `SdkCheckbox`, a `ToggleGroupController` or an `SdkPrimitive` keeps the value from agents. They still see the control and its label, with `[redacted]` for the value, and can't change it. Only a private checkbox or toggle group lets them replace its whole selection.
+- `offLimits` on `SdkButton` and `SdkPrimitive` takes the control out of agents' reach. A step on it is refused as if it weren't there.
+- In Jaspr, `data-agent-secret` and `data-agent-hidden` do the same for everything inside the element they're on, also through a portal.
+
+The checkboxes and toggles of a private group are private too, and so are the menus of a private menubar and the parts of a private picker. In Flutter, mark each control: a mark on an `SdkPrimitive` covers what its own parts render, not other controls in its `builder`.
+
+Fields for passwords, one-time codes and payment cards are secret without a mark, also while a password is shown. Take a mark off only when agents may read the value the control holds then. The first change after that doesn't tell them the value before it, and a private control that leaves the page isn't remembered with its value.
+
 ## Ask a person first
 
 Mark what a person must approve. A marked step runs only when `allow` returns true, and without an `allow` callback it returns `AgentStatus.confirmationRequired`. Steps on anything you don't mark run without asking, unless your `allow` refuses them.

@@ -243,7 +243,8 @@ class CheckboxGroupController with ControllerNotifications {
       },
       action: 'setValue',
       read: () => value,
-      write: setValue,
+      // Whether a private group took it says what it held before.
+      write: (next) => setValue(next) || isSecret(),
       normalizeValue: (input) {
         final keys = agentStringList(input);
         if (keys == null ||

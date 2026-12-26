@@ -77,6 +77,19 @@ web.Element? composedClosest(web.Element element, String selector) {
   return null;
 }
 
+/// Like [composedClosest], on to what is around the place a portal was
+/// declared, whose [mark] still covers the content that moved. Only for marks:
+/// that place itself is hidden.
+web.Element? markedClosest(web.Element element, String mark) {
+  for (web.Element? node = element; node != null;) {
+    final marked = composedClosest(node, mark);
+    if (marked != null) return marked;
+    final host = composedClosest(node, '[data-portal-host]');
+    node = host == null ? null : portalSources[host];
+  }
+  return null;
+}
+
 bool _dialogMethod(web.HTMLFormElement form, web.Element? submitter) =>
     (submitter?.getAttribute('formmethod') ?? form.getAttribute('method'))
         ?.toLowerCase() ==

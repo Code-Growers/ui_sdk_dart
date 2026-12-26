@@ -1,3 +1,13 @@
+## 0.1.0-dev.20
+
+- `data-agent-secret` and `data-agent-hidden` around the place an `SdkPortal` is declared in count for its content, also for the titles of dialogs and popovers.
+- Both marks count for a headless primitive without an element of its own, and on the part that stands for the whole primitive.
+- Both marks count on a single tab, segment or radio of a headless group. A listbox leaves out the options its page hides from agents.
+- A password stays secret while the page shows it, in `SdkInput`, the headless inputs and native fields. `autocomplete` hints for passwords, one-time codes and payment cards keep a field or a select secret.
+- The menus of a private `menubarPrimitive` and the toggles of a private group in a toolbar are private too.
+- The text of a row leaves out headless controls that are secret or off limits in their options, and a select that its `autocomplete` hint keeps secret.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.19.
+
 ## 0.1.0-dev.19
 
 - `data-agent-confirm` in the markup of a single option counts while its select, combobox, menu, command palette or trigger menu is closed, for every step that picks it or takes it out. A headless command palette and navigation menu don't read the mark of a single item. The person's focus and scroll position stay. When a mark can't be read, a person is asked.

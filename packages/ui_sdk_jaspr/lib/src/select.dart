@@ -7,7 +7,7 @@ import 'popup_return_focus.dart';
 import 'popup_focus_target.dart';
 import 'select_scroll_arrow.dart';
 import 'part_styles.dart';
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart' show nativeObservationSections, privateElements;
 import 'item_marks.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart'
@@ -516,6 +516,7 @@ class _SelectState extends State<SdkSelect> {
   void initState() {
     super.initState();
     if (rendersOnClient(context)) component.controller.addListener(refresh);
+    if (kIsWeb) privateElements.add(keptElements);
     wasOpen = component.controller.isOpen;
     if (wasOpen) {
       if (kIsWeb) returnPath.open(preferBefore: true);
@@ -545,6 +546,7 @@ class _SelectState extends State<SdkSelect> {
     returnPath.close();
     _clickExpiry?.cancel();
     if (kIsWeb) stopPointer();
+    privateElements.remove(keptElements);
     observation.dispose();
     component.controller.removeListener(refresh);
     if (kIsWeb) {
@@ -664,6 +666,17 @@ class _SelectState extends State<SdkSelect> {
     event.preventDefault();
   }
 
+  /// The typed primitive that reads what the autofill hint says here.
+  ObservationPlacement? privateHost;
+
+  /// Whether the browser fills it with something private, like a card's year.
+  bool get sensitive =>
+      sensitiveAutofill((component.autocomplete ?? '').split(' '));
+
+  /// What a row around it leaves out, since the trigger shows the choice.
+  Iterable<web.Element> keptElements() =>
+      mounted && sensitive ? [?observationRoot.currentNode] : const [];
+
   @override
   Component build(BuildContext context) {
     final m = component.controller;
@@ -683,6 +696,12 @@ class _SelectState extends State<SdkSelect> {
           : null;
       reader?.readItemMarks = (values) =>
           readMarks(values, reader.surroundingConfirm?.call());
+      if (reader is PrimitiveInstance && !identical(reader, privateHost)) {
+        privateHost = reader;
+        final marked = reader.resolveRenderedSecret;
+        reader.resolveRenderedSecret = () =>
+            mounted && sensitive || marked?.call() == true;
+      }
     }
     observation.bind(
       component.observe
@@ -706,6 +725,7 @@ class _SelectState extends State<SdkSelect> {
                 web.document.getElementById('${component.id}-trigger'),
               ),
       label: component.label,
+      resolveSecret: () => sensitive,
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),
     );

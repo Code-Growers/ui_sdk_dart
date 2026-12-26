@@ -116,6 +116,11 @@ typedef _NativeMetadata = ({
   bool offLimits,
 });
 
+class _NativePlacement with ObservationPlacement {}
+
+/// Tells the next control observed for an element how private its last was.
+final _nativePlacements = Expando<_NativePlacement>();
+
 class _NativeControl {
   _NativeControl(ObservationRegistry registry, this.node, this.metadata) {
     previous = metadata.secret ? null : read();
@@ -133,6 +138,8 @@ class _NativeControl {
       resolveRow: () => nativeObservationRow(node),
       resolveSections: () => nativeObservationSections(node),
       offLimits: metadata.offLimits,
+      resolveOffLimits: () => observationOffLimits(node),
+      placement: _nativePlacements[node] ??= _NativePlacement(),
       hidden: () => hidden || nativeAccessibleName(node).isEmpty,
       secret: metadata.secret,
       resolveSecret: () => sensitiveObservationInput(node),
@@ -202,7 +209,7 @@ class _NativeControl {
       kind: kind,
       name: name,
       secret: sensitiveObservationInput(node),
-      offLimits: composedClosest(node, '[data-agent-hidden]') != null,
+      offLimits: observationOffLimits(node),
     );
   }
 
@@ -219,11 +226,8 @@ class _NativeControl {
 
   bool get hidden =>
       !node.isConnected ||
-      composedClosest(
-            node,
-            '[inert], [hidden], [data-agent-hidden], [aria-hidden=true]',
-          ) !=
-          null ||
+      observationOffLimits(node) ||
+      composedClosest(node, '[inert], [hidden], [aria-hidden=true]') != null ||
       node.getClientRects().length == 0 ||
       web.window.getComputedStyle(node).visibility != 'visible';
 

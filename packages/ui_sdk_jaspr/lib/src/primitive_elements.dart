@@ -78,10 +78,6 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
   }
 
   void _bindToggleGroup(ToggleGroupApi api) {
-    instance.resolveRenderedSecret = () {
-      final root = elements(instance.context, 'group').firstOrNull?.el;
-      return root != null && observationSecret(root);
-    };
     api.bindItemOrder(() {
       final nodes = _toggleNodes(api);
       return [for (final el in _inDocumentOrder(nodes)) nodes[el]!];
@@ -365,6 +361,27 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
   /// Adds the `data-agent-confirm` on each rendered item to the items an agent
   /// reads. One without its own part is found by its element [id].
+  /// Leaves out the items whose element is marked, by the values [find] reads.
+  void _bindItemPrivacy(
+    void Function(
+      bool Function(String value) isPrivate, {
+      String? Function(String value)? confirm,
+    })
+    bind,
+    web.HTMLElement? Function(String value) find,
+  ) => bind(
+    (value) {
+      final el = find(value);
+      return el != null && (observationOffLimits(el) || observationSecret(el));
+    },
+    confirm: (value) {
+      final el = find(value);
+      return el == null
+          ? null
+          : agentChoiceConfirm(el, instance.surroundingConfirm?.call());
+    },
+  );
+
   void _bindItemMarks(String slot, [String Function(String value)? id]) {
     instance.renderedItemMarks = () {
       final region = instance.surroundingConfirm?.call();
@@ -1358,9 +1375,24 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     MeasuredTextarea? sizing;
     web.HTMLElement? bound;
 
+    // A password stays private while its page shows it as text.
+    bool isSensitive() {
+      final el = control();
+      if (el?.getAttribute('type')?.toLowerCase() == 'password') {
+        api.controller.notePassword();
+      }
+      return api.controller.holdsPassword ||
+          el != null && sensitiveObservationInput(el);
+    }
+
+    final marked = instance.resolveRenderedSecret;
+    instance.resolveRenderedSecret = () =>
+        isSensitive() || marked?.call() == true;
+
     // A textarea keeps its edited value when its text content changes.
     void native() {
       if (!owner.mounted) return;
+      isSensitive();
       final el = control();
       if (el != null && el != bound) {
         bound = el;
@@ -1418,6 +1450,12 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       web.window.removeEventListener('pagehide', pageHidden);
     });
     _bindRenderedRoot();
+    // The page can change the type with a build of its own.
+    final sync = syncRenderedRoot;
+    syncRenderedRoot = () {
+      if (owner.mounted) isSensitive();
+      sync?.call();
+    };
   }
 
   void _bindNumberInput(NumberInputApi api) {
@@ -1640,6 +1678,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     owner.addListener(changed);
     owner.onDispose(() => owner.removeListener(changed));
     changed();
+    _bindItemPrivacy(api.bindItemPrivacy, tab);
     api.bindItemLabels((value) {
       final el = tab(value);
       if (el == null) return null;
@@ -1670,8 +1709,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     // Agents read the grouped checkboxes in page order with their names.
     api.renderedItems = () sync* {
       final nodes = _checkNodes(api);
+      final secret = api.secret;
       for (final node in _inDocumentOrder(nodes)) {
-        final visible = visibleObservationChoice(node, includeSecret: false);
+        final visible = visibleObservationChoice(node, includeSecret: secret);
         yield (
           key: nodes[node]!,
           label: visible ? nativeAccessibleName(node) : null,
@@ -1682,6 +1722,12 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
         );
       }
     };
+    api.renderedDisabled = () => [
+      for (final MapEntry(key: node, value: value) in _checkNodes(api).entries)
+        if (disabledObservationChoice(node) ||
+            node.hasAttribute('data-disabled'))
+          value,
+    ];
     api.bindMemberOrder((a, b) {
       final first = _checkRoots[a]?.call(), second = _checkRoots[b]?.call();
       if (first == null || second == null || first == second) return 0;
@@ -1748,6 +1794,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
     api.bindItemOrder(() => elements(owner, items).map((part) => part.key));
     api.bindFocusHandler((value) => radio(value)?.focus());
+    _bindItemPrivacy(api.bindItemPrivacy, radio);
     api.bindItemLabels((value) {
       final el = radio(value);
       if (el == null) return null;
@@ -1966,6 +2013,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
   List<BoundDomPart> _elements(String slot) {
     final found = <web.HTMLElement, List<BoundDomPart>>{};
     web.HTMLElement? renderedRoot(Element element) {
+      if (!element.mounted) return null;
       final child = element.component;
       if (child is SdkPrimitive &&
           (instance.api is! ToolbarApi ||
@@ -2020,6 +2068,8 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       String? authoredSlot,
       Map<String, Object?>? authoredProps,
     ) {
+      // As the page lets go of it, its parts leave first.
+      if (!element.mounted) return false;
       final child = element.component;
       if (child is SdkPrimitive) return false;
       final schemaPart =

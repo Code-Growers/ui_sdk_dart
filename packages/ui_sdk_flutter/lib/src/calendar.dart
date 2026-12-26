@@ -1,5 +1,7 @@
 import 'select.dart';
 
+import 'host_privacy.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -246,6 +248,7 @@ class _CalendarState extends State<SdkCalendar> {
                 labels: widget.labels,
                 kind: kind,
                 label: label,
+                observe: widget.observe || PickerPeriods.of(context),
               ),
           if (c.months == 1)
             grid(0)
@@ -279,11 +282,13 @@ class _PeriodSelect extends StatefulWidget {
     required this.labels,
     required this.kind,
     required this.label,
+    required this.observe,
   });
   final CalendarController calendar;
   final CalendarLabels labels;
   final CalendarChoice kind;
   final String label;
+  final bool observe;
   @override
   State<_PeriodSelect> createState() => _PeriodSelectState();
 }
@@ -308,6 +313,7 @@ class _PeriodSelectState extends State<_PeriodSelect> {
   Widget build(BuildContext context) => SdkSelect(
     controller: select,
     label: widget.label,
+    observe: widget.observe,
     triggerBuilder: (o, _, __) => Text(o?.label ?? ''),
     optionBuilder: (o, _, __) => Text(o.label),
   );

@@ -169,6 +169,9 @@ class TextInputApi {
         if (supplied == null && created.value != initial) {
           created.syncValue(initial);
         }
+        if (supplied == null && before?.holdsPassword == true) {
+          created.notePassword();
+        }
         _controller = created;
         detach = _context.listenTo(controller, sync);
       } else if (supplied == null) {
@@ -308,7 +311,8 @@ PrimitiveDefinition<SdkInputOptions, String, TextInputApi, P> _text<P>(
       options.controller?.value ?? options.value ?? options.defaultValue,
   api: (context) => TextInputApi._(context, password),
   observedKey: 'value',
-  secretOptions: password ? (_) => true : null,
+  secretOptions: (options) =>
+      password || options.controller?.holdsPassword == true,
   // How a password shows isn't what it holds.
   agentState: password ? (_, api) => {'visible': api.visible} : null,
   restore: (api, value) => api.setValue(value),

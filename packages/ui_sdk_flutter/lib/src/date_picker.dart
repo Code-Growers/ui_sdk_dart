@@ -1,5 +1,6 @@
 import 'popup_back.dart';
 import 'controller_form_field.dart';
+import 'host_privacy.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'shortcuts.dart';
 import 'popup_layout.dart';
@@ -391,14 +392,17 @@ class _PickerState extends State<SdkDatePicker> {
                                   ),
                                 PopupTapScope(
                                   group: this,
-                                  child: SdkCalendar(
-                                    autofocus: c.isOpen,
-                                    inheritLocale: false,
-                                    observe: false,
-                                    controller: c.calendar,
-                                    labels: widget.labels,
-                                    monthSelectLabel: widget.monthSelectLabel,
-                                    yearSelectLabel: widget.yearSelectLabel,
+                                  child: PickerPeriods(
+                                    observe: widget.observe,
+                                    child: SdkCalendar(
+                                      autofocus: c.isOpen,
+                                      inheritLocale: false,
+                                      observe: false,
+                                      controller: c.calendar,
+                                      labels: widget.labels,
+                                      monthSelectLabel: widget.monthSelectLabel,
+                                      yearSelectLabel: widget.yearSelectLabel,
+                                    ),
                                   ),
                                 ),
                               ],

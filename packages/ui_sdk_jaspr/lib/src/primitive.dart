@@ -25,6 +25,7 @@ import 'dom_tree.dart'
         deepFocusedElement,
         hasTreeFocus,
         pageLocale;
+import 'host_privacy.dart';
 import 'input_event.dart' show isComposingInput, isKeyEvent;
 import 'observation_names.dart'
     show
@@ -37,8 +38,11 @@ import 'observation_names.dart'
         nativeAccessibleName,
         nativeObservationRow,
         nativeObservationSections,
+        observationOffLimits,
         observationSecret,
-        primitiveObservationName;
+        primitiveObservationName,
+        privateElements,
+        sensitiveObservationInput;
 
 part 'primitive_elements.dart';
 
@@ -112,6 +116,44 @@ void stopMarkedBehindModal(
   };
 }
 
+/// The elements [element] renders itself: one, or each of a fragment's.
+List<web.Element> _renderedElements(Element element) {
+  final found = <web.Element>[];
+  void collect(Element child) {
+    if (!child.mounted) return;
+    if (child is RenderObjectElement && child.component is DomComponent) {
+      final node = child.renderObject.node;
+      if (node != null && node.isA<web.Element>()) {
+        found.add(node as web.Element);
+        return;
+      }
+    }
+    child.visitChildElements(collect);
+  }
+
+  collect(element);
+  return found;
+}
+
+/// The element that carries the marks for a component that renders [node].
+/// One without an element of its own, like a fragment, has the marks on its
+/// first element, or on what is around the place it renders.
+web.Element? _markedPlace(Element context, web.Node? node) {
+  if (node != null && node.isA<web.Element>()) return node as web.Element;
+  if (_renderedElements(context).firstOrNull case final first?) return first;
+  web.Element? around;
+  context.visitAncestorElements((element) {
+    if (element is RenderObjectElement) {
+      final parent = element.renderObject.node;
+      if (parent != null && parent.isA<web.Element>()) {
+        around = parent as web.Element;
+      }
+    }
+    return around == null;
+  });
+  return around;
+}
+
 class SdkObservationScope extends InheritedComponent {
   const SdkObservationScope({
     super.key,
@@ -141,20 +183,44 @@ class SdkObservationScope extends InheritedComponent {
             : null;
       }
 
+      // An anchor that isn't on the page yet has no marks to read.
+      web.Element? marked() {
+        final own = node();
+        if (anchor != null && own == null || !context.mounted) {
+          return own != null && own.isA<web.Element>()
+              ? own as web.Element
+              : null;
+        }
+        return _markedPlace(context, own);
+      }
+
+      final host = HostPrivacy.of(context);
+      // During its first build it renders nothing yet, though what is around it
+      // is on the page already.
+      bool built() {
+        if (!context.mounted) return true;
+        var rendered = false;
+        context.visitChildElements((_) => rendered = true);
+        return rendered;
+      }
+
+      placement.isPlaced = () => built() && marked()?.isConnected == true;
       placement.surroundingSections = () => nativeObservationSections(root());
       placement.surroundingRow = () => nativeObservationRow(root());
       placement.surroundingSecret = () {
-        final node = root();
+        if (host?.observationSecret == true) return true;
+        final node = marked();
         return node != null && observationSecret(node);
       };
+      placement.surroundingOffLimits = () =>
+          host?.observationOffLimits == true || observationOffLimits(marked());
       placement.surroundingConfirm = () =>
           attributes['data-agent-confirm'] ?? agentConfirm(root());
       placement.surroundingHidden = () {
         final node = root();
         checkAgentMarks(node, agentMarkWarning);
-        return node != null &&
-            (composedClosest(node, '[data-agent-hidden]') != null ||
-                !_shownOnPage(node));
+        return placement.isInOffLimitsScope() ||
+            node != null && !_shownOnPage(node);
       };
       // Inert content takes nothing from a person, like the page behind a
       // modal dialog, so it takes nothing from an agent.
@@ -197,6 +263,47 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   late PrimitiveInstance<O, S, A, P> instance;
   void Function()? syncRenderedRoot;
 
+  /// The elements it keeps from agents without a mark on the page, so a row
+  /// around it doesn't read them. How a text field shows isn't what it holds.
+  Iterable<web.Element> keptElements() => mounted && _keepsElements
+      ? _renderedElements(context as Element)
+      : const [];
+  bool get _keepsElements =>
+      component.offLimits ||
+      component.secret ||
+      // The autofill hint of a select's part makes it private.
+      instance.api is SelectApi &&
+          instance.resolveRenderedSecret?.call() == true ||
+      instance.api is! TextInputApi &&
+          component.definition.secretOptions?.call(component.options) == true;
+
+  /// Whether a mark is on the part that stands for the whole primitive, which
+  /// can sit inside others it renders.
+  bool _rootIs(bool Function(web.Element? element) marked) {
+    final slot = switch (instance.api) {
+      RadioGroupApi api => api.groupSlot,
+      ToggleGroupApi _ || CheckboxGroupApi _ || InputGroupApi _ => 'group',
+      FieldSetApi _ => 'set',
+      _ when identical(instance.definition, fieldGroupPrimitive) => 'group',
+      _ => 'root',
+    };
+    if (!mounted) return false;
+    // Without a mark or a portal inside, there is none to find on it.
+    final rendered = _renderedElements(context as Element);
+    if (!rendered.any(
+      (element) =>
+          element.matches(_innerMarks) ||
+          element.querySelector(_innerMarks) != null,
+    )) {
+      return false;
+    }
+    final root = elements(instance.context, slot).firstOrNull?.el;
+    return root != null && marked(root);
+  }
+
+  static const _innerMarks =
+      '[data-agent-secret], [data-agent-hidden], [data-portal-source]';
+
   void attach() {
     instance = component.definition.create(
       component.options,
@@ -208,6 +315,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     );
     if (kIsWeb) {
       instance.resolveRenderedLabel = renderedLabel;
+      instance.resolveRenderedSecret = () => _rootIs(observationSecret);
+      instance.resolveRenderedOffLimits = () => _rootIs(observationOffLimits);
       _elementReaders[instance.context] = _elements;
       if (instance.api case AccordionApi api) {
         _bindAccordion(api);
@@ -480,6 +589,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     super.initState();
     installDevEventChecks();
     attach();
+    if (kIsWeb) privateElements.add(keptElements);
   }
 
   @override
@@ -503,6 +613,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
 
   @override
   void dispose() {
+    privateElements.remove(keptElements);
     detach();
     super.dispose();
   }

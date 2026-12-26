@@ -100,28 +100,35 @@ class _InputState extends State<SdkInput> {
   final editorKey = GlobalNodeKey<web.HTMLElement>();
   final observation = InputObservationBinding();
   ObservationRegistry? registry;
-  void observe() => observation.bind(
-    registry,
-    component.controller,
-    component: component.controller is PasswordController
-        ? 'password-input'
-        : component.multiline
-        ? 'textarea'
-        : 'input',
-    label: component.label,
-    resolveSecret: () => sensitiveObservationInput(node),
-    resolvePlaceholder: () => kIsWeb
-        ? node?.getAttribute('placeholder')
-        : component.placeholder ?? component.attributes['placeholder'],
-    locked: () =>
-        component.disabled ||
-        component.readOnly ||
-        (kIsWeb && node?.matches(':disabled, [readonly]') == true),
-    secret:
-        component.secret ||
-        component.type == InputType.password ||
-        sensitiveAutofill((component.autocomplete ?? '').split(' ')),
-  );
+  void observe() {
+    // It stays private while the page shows it as text.
+    if (component.type == InputType.password) {
+      component.controller.notePassword();
+    }
+    observation.bind(
+      registry,
+      component.controller,
+      component: component.controller is PasswordController
+          ? 'password-input'
+          : component.multiline
+          ? 'textarea'
+          : 'input',
+      label: component.label,
+      resolveSecret: () => sensitiveObservationInput(node),
+      resolvePlaceholder: () => kIsWeb
+          ? node?.getAttribute('placeholder')
+          : component.placeholder ?? component.attributes['placeholder'],
+      locked: () =>
+          component.disabled ||
+          component.readOnly ||
+          (kIsWeb && node?.matches(':disabled, [readonly]') == true),
+      secret:
+          component.secret ||
+          component.type == InputType.password ||
+          sensitiveAutofill((component.autocomplete ?? '').split(' ')),
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();

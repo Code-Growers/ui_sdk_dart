@@ -125,17 +125,22 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
 
   /// Gives the enclosing toolbar one roving focus order across these toggles
   /// and its other controls. This controller continues to own selection.
-  ToolbarGroup asToolbarGroup(String label) => ToolbarGroup(label, [
-    for (final item in items)
-      ToolbarItem.button(
-        item.value,
-        item.label,
-        disabled: item.disabled,
-        pressed: () => pressed(item.value),
-        changes: this,
-        onActivate: () => press(item.value),
-      ),
-  ], disabled: disabled);
+  ToolbarGroup asToolbarGroup(String label) => ToolbarGroup(
+    label,
+    [
+      for (final item in items)
+        ToolbarItem.button(
+          item.value,
+          item.label,
+          disabled: item.disabled,
+          pressed: () => pressed(item.value),
+          changes: this,
+          onActivate: () => press(item.value),
+        ),
+    ],
+    disabled: disabled,
+    secret: secret,
+  );
   bool pressed(String id) => value.contains(id);
   final _orderReaders = <Object, Iterable<String> Function()>{};
 
@@ -234,12 +239,19 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
           for (final item in items)
             if (item.value == key) ...[item.confirm, itemConfirm?.call(key)],
       ],
-      write: (next) => _setAgentValue(next, itemDisabled: itemDisabled),
+      write: (next) => _setAgentValue(
+        next,
+        itemDisabled: itemDisabled,
+        secret: secret || resolveSecret?.call() == true,
+      ),
       locked: () =>
           disabled ||
           ToolbarController.disables(this) ||
           (inheritedDisabled?.call() ?? false),
-      extraActions: () => _agentActions(itemDisabled: itemDisabled),
+      extraActions: () => _agentActions(
+        itemDisabled: itemDisabled,
+        secret: secret || resolveSecret?.call() == true,
+      ),
     );
   }
 
@@ -278,9 +290,12 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     return null;
   }
 
+  /// Whether a [secret] group took [next] says what it held before, so any
+  /// selection it could have counts as done.
   bool _setAgentValue(
     List<String> next, {
     bool Function(String)? itemDisabled,
+    bool secret = false,
   }) {
     bool lockedItem(ToggleItem i) =>
         i.disabled || itemDisabled?.call(i.value) == true;
@@ -304,7 +319,8 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     }
     final ordered = _ordered(next);
     return _sameValue(ordered) ||
-        _setValue(ordered, notifyItems: true) && _sameValue(ordered);
+        _setValue(ordered, notifyItems: true) && _sameValue(ordered) ||
+        secret;
   }
 
   /// The toggles an agent's [step] presses or releases. Which ones a [secret]
@@ -330,10 +346,12 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
 
   Map<String, AgentMethod> _agentActions({
     bool Function(String)? itemDisabled,
+    required bool secret,
   }) => {
     'setValue': (args) {
       final keys = args.length == 1 ? agentStringList(args.single) : null;
-      return keys != null && _setAgentValue(keys, itemDisabled: itemDisabled);
+      return keys != null &&
+          _setAgentValue(keys, itemDisabled: itemDisabled, secret: secret);
     },
     'toggle': (args) {
       if (args.length != 1 || args.single is! String) return false;

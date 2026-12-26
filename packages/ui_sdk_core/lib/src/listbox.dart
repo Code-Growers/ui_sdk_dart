@@ -222,12 +222,20 @@ class ListboxController with ControllerNotifications, HiddenOptions {
   /// whether the selection changed.
   bool selectAll() => multiple && setValue(_enabled);
 
-  Map<String, AgentMethod> observationActions() => {
+  /// The actions of an agent, which can't choose an option [hides] tells it
+  /// may not see.
+  Map<String, AgentMethod> observationActions({
+    bool Function(String value)? hides,
+  }) => {
     'setValue': (args) {
       if (args.length != 1) return false;
       final keys = agentChoiceValues(
         args.single,
-        options.map((option) => option.agentItem),
+        options
+            .where(
+              (o) => value.contains(o.value) || hides?.call(o.value) != true,
+            )
+            .map((option) => option.agentItem),
       );
       if (keys == null || !multiple && keys.length > 1) return false;
       return matchesValue(keys) || setValue(keys) && matchesValue(keys);
@@ -235,10 +243,15 @@ class ListboxController with ControllerNotifications, HiddenOptions {
     'clear': (args) =>
         args.isEmpty && (value.isEmpty || setValue([]) && value.isEmpty),
     if (multiple)
-      'selectAll': (args) =>
-          args.isEmpty &&
-          (value.length == _enabled.length ||
-              setValue(_enabled) && value.length == _enabled.length),
+      'selectAll': (args) {
+        if (args.isNotEmpty) return false;
+        final all = [
+          for (final key in _enabled)
+            if (value.contains(key) || hides?.call(key) != true) key,
+        ];
+        return value.length == all.length ||
+            setValue(all) && value.length == all.length;
+      },
   };
 
   bool reset() =>

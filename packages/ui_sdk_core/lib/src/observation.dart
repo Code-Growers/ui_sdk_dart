@@ -610,6 +610,20 @@ mixin ObservationPlacement {
   bool Function()? surroundingHidden;
   bool isInHiddenScope() => surroundingHidden?.call() == true;
 
+  /// Whether the region around the component is marked off limits for agents,
+  /// like `data-agent-hidden`. One that only doesn't show now isn't: what it
+  /// held is remembered when it leaves the page.
+  bool Function()? surroundingOffLimits;
+  bool isInOffLimitsScope() => surroundingOffLimits?.call() == true;
+
+  /// Whether the renderer still has the component on the page. Once it hasn't,
+  /// its own marks can't be read any more.
+  bool Function()? isPlaced;
+
+  /// How private the component's last control was while it held its value, so
+  /// the next one it attaches knows.
+  ({bool secret, bool offLimits})? _held;
+
   /// Whether an open modal covers the component, like the page behind a
   /// modal dialog, so it takes nothing from a person or an agent.
   bool Function()? surroundingInert;
@@ -748,6 +762,10 @@ class ObservationRegistry {
     bool Function()? resolveSecret,
     bool Function()? canReplaceSecretSelection,
     bool offLimits = false,
+
+    /// Whether the control is off limits now, by a mark that can come and go.
+    /// Unlike a [hidden] one, nothing it showed is kept.
+    bool Function()? resolveOffLimits,
     bool Function()? hidden,
     String? confirm,
     Map<String, Object?> Function()? read,
@@ -813,6 +831,10 @@ class ObservationRegistry {
           )
           .._inert =
               (inert ?? () => placement?.surroundingInert?.call() == true)
+          .._placement = placement
+          .._resolveOffLimits =
+              (resolveOffLimits ??
+              () => placement?.isInOffLimitsScope() == true)
           .._places = places
           .._resolveRowKey = resolveRowKey
           .._order = _sequence
@@ -830,6 +852,12 @@ class ObservationRegistry {
           .._stepConfirms = stepConfirms
           .._stepItems = stepItems
           .._refuses = refuses;
+    if (placement?._held case final held?) control._held = held;
+    control.noteHeld();
+    // A renderer has the marks around it once it's on the page.
+    scheduleMicrotask(() {
+      if (control._mounted) control.noteHeld();
+    });
     _entries[ref] = control;
     return control;
   }
@@ -841,10 +869,15 @@ class ObservationRegistry {
   /// it, and the first time it shows takes back the ref it had before it left
   /// the page, when one with the same name, row and sections did.
   List<ObservedControl> _scan() {
-    final found = [
-      for (final control in controls)
-        if (!control.hidden) control,
-    ];
+    final found = <ObservedControl>[];
+    for (final control in controls) {
+      if (!control.hidden) {
+        found.add(control);
+      } else {
+        control.noteHeld();
+        if (control._isOffLimits) control._forget();
+      }
+    }
     for (final (index, control) in found.indexed) {
       _remember(control);
       control._listed = index;
@@ -862,6 +895,7 @@ class ObservationRegistry {
       .._seenRow = row
       .._seenSections = sections
       .._seenSecret = secret
+      .._held = (secret: secret, offLimits: false)
       .._shown = true
       // A private value isn't read, and isn't kept once it leaves.
       .._seen = secret ? null : control._read?.call();
@@ -881,7 +915,8 @@ class ObservationRegistry {
     _entries[ref] = control;
   }
 
-  /// Keeps the ref of a component that leaves, and what it showed.
+  /// Keeps the ref of a component that leaves, and what it showed, unless an
+  /// agent may not see that any more.
   void _retire(ObservedControl control) {
     final key = control._key;
     if (key == null ||
@@ -901,7 +936,7 @@ class ObservationRegistry {
     }
     // Values and checks are worth keeping. A closed menu's `open: false` isn't.
     final seen = control._seen;
-    if (seen == null) return;
+    if (seen == null || control._leavesPrivate) return;
     final state = {
       for (final MapEntry(:key, :value) in seen.entries)
         if (key != 'open' && (key == 'value' || value != '')) key: value,
@@ -1491,14 +1526,11 @@ class ObservationRegistry {
       if (was == null) continue;
       final state = control._read?.call() ?? const {};
       for (final MapEntry(:key, :value) in state.entries) {
+        // Whether a private value changed says whether a step guessed it.
+        if (control._withholds(key)) continue;
         if (!sameObservedValue(was[key], value)) {
           changes.add(
-            AgentChange(
-              control.component,
-              control.label,
-              key,
-              control._redact(value, key),
-            ),
+            AgentChange(control.component, control.label, key, value),
           );
         }
       }
@@ -1602,7 +1634,7 @@ class ObservationRegistry {
     // the agent's to read.
     for (final control in _shownInCall ?? const <ObservedControl>{}) {
       if (!control._mounted ||
-          control.offLimits ||
+          control._isOffLimits ||
           control.secret ||
           listed.contains(control.ref)) {
         continue;
@@ -1656,7 +1688,10 @@ class ObservationRegistry {
     final candidates = _candidates(step.ref, step.action);
     ObservedControl? holder;
     String? label;
-    if (candidates.length == 1 && candidates.single._places != null) {
+    // Whether a private component has an item by that name is never said.
+    if (candidates.length == 1 &&
+        candidates.single._places != null &&
+        !candidates.single.secret) {
       if (step.arguments case [final String text] when step.action == 'press') {
         holder = candidates.single;
         label = text;
@@ -1666,6 +1701,7 @@ class ObservationRegistry {
       final holders = [
         for (final control in controls)
           if (!control.hidden &&
+              !control.secret &&
               control._places != null &&
               (control._items?.call() ?? const <AgentItem>[])
                       .where((item) => _foldAgentText(item.label) == needle)
@@ -1782,7 +1818,9 @@ class ObservationRegistry {
     // tab, which a step can open first.
     final closed = [
       for (final control in visible)
-        if (control._places != null && control._items != null)
+        if (!control.secret &&
+            control._places != null &&
+            control._items != null)
           if (_shutItems(control) case final shut when shut.isNotEmpty)
             '${control.label ?? control.component} (${control.ref}): '
                 '${shut.join(', ')}',
@@ -1805,8 +1843,7 @@ class ObservationRegistry {
   /// The closed places on the page, of holders not in [known].
   List<_Place> _placesOf([Set<String>? known]) => [
     for (final control in controls)
-      if (control._places != null &&
-          !control.hidden &&
+      if (control._opensPlaces &&
           control._inert?.call() != true &&
           known?.contains(control.ref) != true)
         if (control._places!() case final places?)
@@ -1819,12 +1856,11 @@ class ObservationRegistry {
   ObservedControl? _holderOf(_Place place) {
     final holder = place.holder;
     if (identical(_entries[holder.ref], holder)) {
-      return holder.hidden ? null : holder;
+      return holder._opensPlaces ? holder : null;
     }
     final same = [
       for (final control in _entries.values)
-        if (control._places != null &&
-            !control.hidden &&
+        if (control._opensPlaces &&
             control.component == holder.component &&
             control.label == place.holderLabel &&
             (control._places!()?.closed.any(
@@ -3175,7 +3211,9 @@ class ObservationRegistry {
       if (warnings.isNotEmpty) _stepWarning = warnings.join(' ');
     }
     // An item a person can't choose, like a disabled one, refuses the step.
+    // On a private component its own action does, without a word on why.
     String? blocked() {
+      if (control.secret) return null;
       // A suggestion the page doesn't render has no marks to read.
       if (control.component == 'trigger-menu' && action == 'choose') {
         final rendered = control._renderedItems?.call();
@@ -3648,7 +3686,7 @@ class ObservationRegistry {
       observe((change) {
         final control = _entries[change.ref];
         if (control == null) return listener(change);
-        if (control.offLimits) return;
+        if (control._isOffLimits) return;
         if (change.key == 'open' || !control.hidden) listener(change);
       });
 
@@ -3749,6 +3787,9 @@ class _LookStopped implements Exception {
   final String message;
 }
 
+/// A value and whether the control was private while it held it.
+typedef _HeldValue = ({Object? from, bool secret, bool offLimits});
+
 class ObservedControl {
   ObservedControl._(
     this._registry,
@@ -3786,6 +3827,10 @@ class ObservedControl {
   String? _key, _seenLabel, _seenRow;
   List<String> _seenSections = const [];
   bool _shown = false, _seenSecret = false;
+
+  /// Whether it was private while it held the value it has, as far as anyone
+  /// saw. The first change after that doesn't tell the value before it.
+  ({bool secret, bool offLimits}) _held = (secret: false, offLimits: false);
   Map<String, Object?>? _seen;
   int? _listed;
 
@@ -3807,8 +3852,10 @@ class ObservedControl {
   /// Whether it says which items its page renders now.
   bool get _rendersItems => _renderedItems?.call() != null;
 
-  /// The buttons rendered inside it, or null when it has none to name.
-  Iterable<AgentButton>? get _currentButtons => _buttons?.call();
+  /// The buttons rendered inside it, or null when it has none to name. What
+  /// the buttons of a private component say is never read.
+  Iterable<AgentButton>? get _currentButtons =>
+      secret ? null : _buttons?.call();
 
   /// Its buttons an agent sees: an open popup's, or ones always on the page
   /// for a component with no open state, like a toolbar's. None while it's
@@ -3827,19 +3874,21 @@ class ObservedControl {
   /// A private component shows only whether it holds a value, never what. How
   /// it shows, like a password as text or a list open, isn't what it holds.
   Object? _redact(Object? value, [String key = 'value']) =>
-      secret &&
-          key != 'open' &&
-          key != 'visible' &&
-          value != '' &&
-          value != null
-      ? '[redacted]'
-      : value;
+      _withholds(key) && value != '' && value != null ? '[redacted]' : value;
+  bool _withholds(String key) => secret && key != 'open' && key != 'visible';
 
   /// Whether an open modal popup covers the control, so a step can't reach it.
   bool Function()? _inert;
 
   /// The closed places the control holds, like other tabs.
   AgentPlaces? Function()? _places;
+
+  /// Whether an agent can look behind them. A private one keeps the names of
+  /// its places and which one is open, unless there's only its own to open.
+  bool get _opensPlaces =>
+      _places != null &&
+      !hidden &&
+      (!secret || _places!()?.action == 'setOpen');
   Object? Function()? _resolveRowKey;
   final String? _label;
   final String? Function()? _resolveLabel, _resolvePlaceholder, _resolveRow;
@@ -3894,7 +3943,21 @@ class ObservedControl {
   final bool Function()? _resolveSecret, _canReplaceSecretSelection;
   bool get secret => _secret || _resolveSecret?.call() == true;
   final bool Function()? _hidden;
-  bool get hidden => offLimits || _hidden?.call() == true;
+  bool get hidden => _isOffLimits || _hidden?.call() == true;
+  bool Function()? _resolveOffLimits;
+  bool get _isOffLimits => offLimits || _resolveOffLimits?.call() == true;
+  ObservationPlacement? _placement;
+
+  /// Whether nothing of it is kept as it leaves. Off the page its own marks
+  /// can't be read any more, so those around it say.
+  bool get _leavesPrivate =>
+      _isOffLimits ||
+      (_placement?.isPlaced?.call() == false
+          ? _placement!.isInSecretScope()
+          : secret);
+
+  /// Drops what it showed, once an agent may not see it any more.
+  void _forget() => _seen = null;
   final String? _confirm;
   String? Function()? _surroundingConfirm, _resolveConfirm;
   AgentStepConfirms? _stepConfirms;
@@ -4302,7 +4365,7 @@ class ObservedControl {
   }
 
   final bool Function(String, Object?, Object?)? _restore;
-  final _started = <String, Object?>{};
+  final _started = <String, _HeldValue>{};
   bool _mounted = true;
 
   /// Emit intermediate edits with step=true and settle them with commit.
@@ -4315,45 +4378,79 @@ class ObservedControl {
   }) {
     if (!_mounted || previous == value) return;
     // A change while it's on the page is part of what it leaves with.
-    if (_shown && _seen != null && !hidden) _seen = {..._seen!, key: value};
-    final from = secret ? '[redacted]' : previous;
-    final to = secret ? '[redacted]' : value;
-    if (step) _started.putIfAbsent(key, () => from);
-    final event = _event(key, from, to, reason);
-    _registry._emit(event, true);
+    noteHeld();
+    final held = (
+      from: previous,
+      secret: secret || _held.secret,
+      offLimits: _held.offLimits,
+    );
+    _held = _marksNow;
+    if (secret || _isOffLimits) {
+      _forget();
+    } else if (_shown && _seen != null && !hidden) {
+      _seen = {..._seen!, key: value};
+    }
+    if (step) _started.putIfAbsent(key, () => held);
+    _registry._emit(_event(key, held, value, reason), true);
     if (!step && _mounted) {
-      final first = _started.containsKey(key) ? _started.remove(key) : from;
-      _registry._emit(_event(key, first, to, reason), false);
+      final first = _started.remove(key) ?? held;
+      _registry._emit(_event(key, first, value, reason), false);
     }
   }
 
   void commit(String key, Object? value, String reason) {
     if (!_mounted || !_started.containsKey(key)) return;
-    final first = _started.remove(key);
-    _registry._emit(
-      _event(key, first, secret ? '[redacted]' : value, reason),
-      false,
-    );
+    final first = _started.remove(key)!;
+    _registry._emit(_event(key, first, value, reason), false);
   }
 
   ObservedChange _event(
     String key,
-    Object? previous,
+    _HeldValue previous,
     Object? value,
     String reason,
-  ) => ObservedChange(
-    ref: ref,
-    component: component,
-    label: label,
-    key: key,
-    previous: secret ? '[redacted]' : previous,
-    value: secret ? '[redacted]' : value,
-    reason: reason,
-    source: currentChangeSource,
-    redacted: secret,
-  );
-  void detach() {
+  ) {
+    // While it's off limits, only the app hears its changes.
+    final held = previous.secret || previous.offLimits && !_isOffLimits;
+    return ObservedChange(
+      ref: ref,
+      component: component,
+      label: label,
+      key: key,
+      previous: secret || held ? '[redacted]' : previous.from,
+      value: secret ? '[redacted]' : value,
+      reason: reason,
+      source: currentChangeSource,
+      redacted: secret || held,
+    );
+  }
+
+  /// Notes whether the value it holds is private now, before new marks or
+  /// options say otherwise.
+  void noteHeld() {
+    final now = _marksNow;
+    _held = (
+      secret: _held.secret || now.secret,
+      offLimits: _held.offLimits || now.offLimits,
+    );
+  }
+
+  /// The marks on it now. Off the page only its own can be read.
+  ({bool secret, bool offLimits}) get _marksNow {
+    final placed = _placement?.isPlaced?.call() != false;
+    return (
+      secret: placed ? secret : _secret,
+      offLimits: placed ? _isOffLimits : offLimits,
+    );
+  }
+
+  /// Removes it from the registry. With [private], because an agent may not
+  /// see it any more, nothing it showed is kept.
+  void detach({bool private = false}) {
     if (!_mounted) return;
+    noteHeld();
+    _placement?._held = _held;
+    if (private) _forget();
     _mounted = false;
     _started.clear();
     if (identical(_registry._entries[ref], this)) {
@@ -4704,6 +4801,7 @@ class ButtonObservationBinding with ObservationPlacement {
     bool offLimits = false,
     String? confirm,
   }) {
+    _entry?.noteHeld();
     _available = available;
     _press = press;
     _read = read;
@@ -4718,7 +4816,7 @@ class ButtonObservationBinding with ObservationPlacement {
     }
     final identity = (registry, label, offLimits, confirm);
     if (_identity == identity) return;
-    dispose();
+    _dispose(private: offLimits);
     _identity = identity;
     _entry = registry.attach(
       'button',
@@ -4743,8 +4841,9 @@ class ButtonObservationBinding with ObservationPlacement {
     );
   }
 
-  void dispose() {
-    _entry?.detach();
+  void dispose() => _dispose();
+  void _dispose({bool private = false}) {
+    _entry?.detach(private: private);
     _entry = null;
     _identity = null;
   }
@@ -4828,6 +4927,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
     AgentStepConfirms? stepConfirms,
     AgentStepItems? stepItems,
   }) {
+    _entry?.noteHeld();
     _stepConfirms = stepConfirms;
     _stepItems = stepItems;
     _explainRefusal = explainRefusal;
@@ -4894,8 +4994,10 @@ class ValueObservationBinding<T> with ObservationPlacement {
       }
       if (value is! T) return false;
       try {
+        // Whether a private value took it says what it held, so asking does.
+        final asked = !restoring && _entry?.secret == true;
         if (sameObservedValue(_read(), value) ||
-            _write(value) && sameObservedValue(_read(), value)) {
+            _write(value) && (asked || sameObservedValue(_read(), value))) {
           return true;
         }
       } on ArgumentError {

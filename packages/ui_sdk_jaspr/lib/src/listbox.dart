@@ -4,7 +4,12 @@
 import 'input_event.dart' show isKeyEvent;
 import 'option_groups.dart';
 import 'observation_names.dart'
-    show agentChoiceConfirm, agentConfirm, visibleObservationChoice;
+    show
+        agentChoiceConfirm,
+        agentConfirm,
+        observationOffLimits,
+        observationSecret,
+        visibleObservationChoice;
 import 'hidden_options.dart';
 import 'list_option_reveal.dart';
 import 'scroll_picker.dart' show pagedElsewhere;
@@ -120,6 +125,42 @@ class _ListboxState extends State<SdkListbox> {
   String optionId(String value) =>
       '${component.id}-${Uri.encodeComponent(value)}';
 
+  /// Whether the page keeps an option it renders from agents, by hiding it or
+  /// by a mark.
+  bool hides(String value) {
+    final root = kIsWeb ? list.currentNode : null;
+    final el = root == null ? null : elementInTree(root, optionId(value));
+    return el != null &&
+        (component.controller.hidesOption?.call(value) == true ||
+            observationOffLimits(el) ||
+            observationSecret(el));
+  }
+
+  /// What a selected option an agent doesn't see needs approved before a step
+  /// takes it out.
+  Iterable<String?> heldConfirms(AgentStep step) sync* {
+    final root = kIsWeb ? list.currentNode : null, c = component.controller;
+    if (root == null ||
+        !const {'setValue', 'clear'}.contains(step.action) ||
+        !c.value.any(hides)) {
+      return;
+    }
+    final input = step.arguments.firstOrNull;
+    final asked = input is List ? input : [input];
+    for (final option in c.options) {
+      if (!c.value.contains(option.value) ||
+          asked.contains(option.value) ||
+          !hides(option.value)) {
+        continue;
+      }
+      yield option.agentItem.confirm;
+      yield agentChoiceConfirm(
+        elementInTree(root, optionId(option.value))!,
+        agentConfirm(root),
+      );
+    }
+  }
+
   Iterable<AgentItem>? renderedItems() {
     final root = kIsWeb ? list.currentNode : null;
     if (root == null) return null;
@@ -166,10 +207,13 @@ class _ListboxState extends State<SdkListbox> {
     observation.bind(
       SdkObservationScope.of(context, placement: observation),
       c,
-      items: () => c.options.map((option) => option.agentItem),
+      items: () => c.options
+          .where((option) => !hides(option.value))
+          .map((option) => option.agentItem),
       renderedItems: renderedItems,
+      stepConfirms: heldConfirms,
       component: 'listbox',
-      extraActions: c.observationActions,
+      extraActions: () => c.observationActions(hides: hides),
       key: 'value',
       action: 'setValue',
       read: () => c.value,

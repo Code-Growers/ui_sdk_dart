@@ -115,4 +115,46 @@ void main() {
       ['apple'],
     );
   });
+
+  testClient('an agent leaves checkboxes the page disables or marks alone', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    late CheckboxGroupApi group;
+    tester.pumpComponent(
+      SdkPrimitive(
+        definition: checkboxGroupPrimitive,
+        options: const SdkCheckboxGroupOptions.declarative(),
+        observer: registry,
+        observationLabel: 'Fruit',
+        builder: (instance) {
+          group = instance.api;
+          return SdkDomPart(
+            slot: 'group',
+            tag: 'div',
+            attributes: const {'role': 'group'},
+            children: [
+              _box(instance.api, 'apple', 'Apple'),
+              fieldset(
+                attributes: const {'disabled': ''},
+                [_box(instance.api, 'pear', 'Pear')],
+              ),
+              div(
+                attributes: const {'data-agent-hidden': ''},
+                [_box(instance.api, 'plum', 'Plum')],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    await pumpEventQueue();
+    await registry.act([
+      AgentStep('Fruit', 'setAll', [true]),
+    ]);
+    expect(group.value, ['apple']);
+    // The mark is for agents only.
+    group.setAll(true);
+    expect(group.value, ['apple', 'plum']);
+  });
 }

@@ -509,6 +509,7 @@ final calendarPrimitive =
       restore: (api, value) =>
           api.controller._writeAgentSelection(value, api.controller.setValue),
       agentActions: (_, api) => api._actions(),
+      agentLimits: (api, step, name) => api.controller.agentLimit(step, name),
       parts: (context, api) => (
         root: PrimitiveSlot<void, CalendarRootState>(
           (_) => (

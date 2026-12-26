@@ -236,6 +236,10 @@ class DialogApi {
     return _triggers.unavailable;
   }
 
+  bool get _triggerUsable =>
+      _triggers.usable ||
+      controller.mountedTriggers.isNotEmpty && !controller.triggersDisabled;
+
   var _descriptions = 0;
 
   SdkDialogOptions get options => _context.options;
@@ -348,6 +352,11 @@ _dialog<O extends SdkDialogOptions, A extends DialogApi, P>(
     },
   },
   agentUnavailable: (api) => api._unavailable,
+  agentLimits: (api, step, name) => api.controller.closeLimit(
+    step,
+    name,
+    triggerInReach: () => !api._content().modal && api._triggerUsable,
+  ),
   bindings: (api) => {
     'description': (_) => api._bindDescription(),
     'trigger': api._triggers.bind,

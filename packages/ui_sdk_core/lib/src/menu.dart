@@ -972,6 +972,10 @@ class SdkMenuController with ControllerNotifications {
     List<String> Function()? resolveSections,
     MenuAgentTrigger? Function()? primaryTrigger,
     String? triggerOwner,
+
+    /// Runs once an agent opened the menu at its trigger, so a position an
+    /// earlier opening left doesn't count.
+    void Function()? onAgentOpen,
   }) {
     MenuAgentTrigger? usable() =>
         primaryTrigger?.call() ??
@@ -983,7 +987,22 @@ class SdkMenuController with ControllerNotifications {
       if (!next || primaryTrigger == null) return setOpen(next);
       final trigger = usable();
       if (trigger == null) return false;
-      return triggerFrom(trigger.key, payload: trigger.payload, toggle: false);
+      if (!triggerFrom(trigger.key, payload: trigger.payload, toggle: false)) {
+        return false;
+      }
+      onAgentOpen?.call();
+      return true;
+    }
+
+    // The entry a press names, while it can be pressed.
+    MenuEntry? pressable(List<Object?> args) {
+      if (args.length != 1 || args.single is! String) return null;
+      final value = args.single as String;
+      final labeled = _enabled.where((entry) => entry.label == value);
+      final entry =
+          _enabled.where((entry) => entry.id == value).firstOrNull ??
+          (labeled.length == 1 ? labeled.single : null);
+      return entry == null || pending(entry.id) ? null : entry;
     }
 
     binding.bind(
@@ -1011,17 +1030,25 @@ class SdkMenuController with ControllerNotifications {
               confirm: agentConfirm(entry.id),
             ),
           ),
+      takes: (step) =>
+          step.action != 'press' || pressable(step.arguments) != null,
       extraActions: () => {
         'press': (args) {
-          if (args.length != 1 || args.single is! String) return false;
-          final value = args.single as String;
-          final labeled = _enabled.where((entry) => entry.label == value);
-          final entry =
-              _enabled.where((entry) => entry.id == value).firstOrNull ??
-              (labeled.length == 1 ? labeled.single : null);
-          if (entry == null || pending(entry.id)) return false;
-          if (!open && (!setAgentOpen(true) || !open)) return false;
-          return _activate(entry, MenuReason.item);
+          final entry = pressable(args);
+          if (entry == null) return false;
+          if (open) return _activate(entry, MenuReason.item);
+          final confirm = agentConfirm(entry.id);
+          if (!setAgentOpen(true) || !open) return false;
+          // Opening it can change what it lists.
+          final now = pressable(args);
+          if (now == null ||
+              now.id != entry.id ||
+              now.label != entry.label ||
+              agentConfirm(now.id) != confirm) {
+            setAgentOpen(false);
+            return false;
+          }
+          return _activate(now, MenuReason.item);
         },
       },
     );

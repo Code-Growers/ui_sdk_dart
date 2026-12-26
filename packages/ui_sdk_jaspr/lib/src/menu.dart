@@ -381,7 +381,6 @@ class _Menu extends State<SdkMenu> {
         !canUsePopupTrigger(web.document.getElementById(triggerId))) {
       return null;
     }
-    point = null;
     return (key: triggerId, payload: component.payload);
   }
 
@@ -1115,6 +1114,7 @@ class _Menu extends State<SdkMenu> {
           nativeObservationSections(observationRoot.currentNode),
       primaryTrigger: agentTrigger,
       triggerOwner: component.id,
+      onAgentOpen: () => point = null,
     );
     if (c.open || component.keepMounted && !exiting) visiblePanels = contents();
     return div(

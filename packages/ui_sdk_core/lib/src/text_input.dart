@@ -166,7 +166,10 @@ class InputObservationBinding with ObservationPlacement {
     _resolveSecret = resolveSecret;
     _resolvePlaceholder = resolvePlaceholder;
     final identity = (registry, controller, component, label, secret);
-    if (identity == _identity) return;
+    if (identity == _identity) {
+      _entry?.noteRecord();
+      return;
+    }
     _dispose(private: secret);
     _identity = identity;
     if (registry == null) return;
@@ -183,6 +186,7 @@ class InputObservationBinding with ObservationPlacement {
           _resolveSecret?.call() == true,
       hidden: isInHiddenScope,
       placement: this,
+      resolveHolder: () => controller,
       resolveConfirm: () => surroundingConfirm?.call(),
       resolveRowKey: currentRowKey,
       locked: () => _locked?.call() == true,

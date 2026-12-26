@@ -292,6 +292,10 @@ class PopoverApi {
     return _triggers.unavailable;
   }
 
+  bool get _triggerUsable =>
+      _triggers.usable ||
+      controller.mountedTriggers.isNotEmpty && !controller.triggersDisabled;
+
   Object _token(String id) => _resolve?.call(id) ?? id;
 
   SdkPopoverOptions get options => _context.options;
@@ -426,6 +430,11 @@ PrimitiveDefinition<SdkPopoverOptions, bool, PopoverApi, PopoverParts> _popup(
           },
         },
   agentUnavailable: (api) => api._unavailable,
+  agentLimits: (api, step, name) => api.controller.closeLimit(
+    step,
+    name,
+    triggerInReach: () => !api.modal && api._triggerUsable,
+  ),
   bindings: (api) => {
     'trigger': api._triggers.bind,
     'title': (_) => api._count((delta) => api._titles += delta),

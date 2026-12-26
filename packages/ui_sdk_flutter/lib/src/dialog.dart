@@ -750,6 +750,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         ),
         payload: widget.payload,
         disabled: () => SdkFieldSet.disabledOf(context),
+        triggerInReach: () =>
+            !widget.modal &&
+            !c.alert &&
+            c.mountedTriggers.isNotEmpty &&
+            !c.triggersDisabled,
       );
     }
     final trigger = widget.trigger == null

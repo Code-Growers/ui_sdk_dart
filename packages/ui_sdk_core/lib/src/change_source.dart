@@ -72,6 +72,9 @@ T withChangeEvent<T>(Object? event, T Function() run) =>
 class ChangeWatch {
   int made = 0;
   bool cancelled = false;
+
+  /// What they asked for.
+  final requested = <Object?>[];
 }
 
 final _watchKey = Object();

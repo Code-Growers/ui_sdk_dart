@@ -368,6 +368,7 @@ class DatePickerController with ControllerNotifications {
         }
         return setValue(parsed.cast<DateTime>());
       },
+      limits: (step, name, _) => calendar.agentLimit(step, name),
       extraActions: () => {
         ...calendar.agentActions(setValue),
         'setOpen': (args) =>

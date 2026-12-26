@@ -168,7 +168,10 @@ class SdkObservationScope extends InheritedComponent {
     web.Node? Function()? anchor,
     Map<String, String> attributes = const {},
   }) {
+    placement?.surroundingRecord = SdkObservationRecord._readerOf(context);
     if (kIsWeb && placement != null && context is Element) {
+      // Its parts render in microtasks.
+      placement.rendered = () => Future<void>.delayed(Duration.zero);
       web.Node? node() =>
           anchor == null ? context.slot.target?.renderObject.node : anchor();
       placement.resolvePosition = () => DomObservationPosition.of(node());
@@ -233,6 +236,38 @@ class SdkObservationScope extends InheritedComponent {
         .dependOnInheritedComponentOfExactType<SdkObservationScope>()
         ?.registry;
   }
+}
+
+/// Says which record the controls inside it show, like a user's id. An undo of a
+/// change then works on the control that shows the same record again, like after
+/// it left the page, and never on one that shows another record.
+///
+/// A control whose controller the app keeps doesn't need it. For the native
+/// controls of an [SdkDomObservation], put the id in `data-agent-record` on an
+/// element around them.
+class SdkObservationRecord extends InheritedComponent {
+  const SdkObservationRecord({
+    super.key,
+    required this.id,
+    required super.child,
+  });
+
+  /// Compared with `==`.
+  final Object id;
+
+  /// Reads the record around [context], which can change before what is inside
+  /// it builds again.
+  static Object? Function() _readerOf(BuildContext context) {
+    context.dependOnInheritedComponentOfExactType<SdkObservationRecord>();
+    final element = context
+        .getElementForInheritedComponentOfExactType<SdkObservationRecord>();
+    return () => element?.mounted == true
+        ? (element!.component as SdkObservationRecord).id
+        : null;
+  }
+
+  @override
+  bool updateShouldNotify(SdkObservationRecord old) => id != old.id;
 }
 
 /// Mounts one primitive instance and renders its current parts on state changes.

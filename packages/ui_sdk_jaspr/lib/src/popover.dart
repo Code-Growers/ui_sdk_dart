@@ -1191,6 +1191,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         payload: component.payload,
         disabled: () =>
             !c.isOpen && (kIsWeb ? agentTrigger() == null : w.disabled),
+        triggerInReach: () => !modal && kIsWeb && agentTrigger() != null,
         openFromTrigger: !kIsWeb
             ? null
             : () {

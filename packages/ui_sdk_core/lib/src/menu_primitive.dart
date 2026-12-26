@@ -422,29 +422,34 @@ class MenuApi {
       ),
   ];
 
+  /// The entry a select names, while it can be selected.
+  MenuEntry? _selectable(List<Object?> args) {
+    if (args.length != 1 || args.single is! String) return null;
+    final all = _agentEntries();
+    final byId = all.where((e) => e.id == args.single);
+    final byLabel = all.where((e) => e.label == args.single);
+    final entry = byId.length == 1
+        ? byId.single
+        : byLabel.length == 1
+        ? byLabel.single
+        : null;
+    return entry == null ||
+            entry.disabled ||
+            entry.kind == MenuEntryKind.submenu ||
+            _controller.pending(entry.id)
+        ? null
+        : entry;
+  }
+
   Map<String, AgentMethod> _agentActions() {
     final c = _controller;
-    MenuEntry? resolve(Object? input) {
-      if (input is! String) return null;
-      final all = _agentEntries();
-      final byId = all.where((e) => e.id == input);
-      if (byId.length == 1) return byId.single;
-      final byLabel = all.where((e) => e.label == input);
-      return byLabel.length == 1 ? byLabel.single : null;
-    }
 
     return {
       'open': (args) => args.isEmpty && (c.open || setOpen(true) && c.open),
       'close': (args) => args.isEmpty && (!c.open || setOpen(false) && !c.open),
       'select': (args) {
-        if (args.length != 1) return false;
-        final entry = resolve(args.single);
-        if (entry == null ||
-            entry.disabled ||
-            entry.kind == MenuEntryKind.submenu ||
-            c.pending(entry.id)) {
-          return false;
-        }
+        final entry = _selectable(args);
+        if (entry == null) return false;
         if (!c.open && !setOpen(true)) return false;
         unawaited(c.choose(entry.id));
         return true;
@@ -465,6 +470,8 @@ final menuPrimitive =
       agentActions: (_, api) => api._agentActions(),
       agentItems: (_, api) => api._agentItems(),
       agentUnavailable: (api) => api._unavailable,
+      agentTakes: (api, step) =>
+          step.action != 'select' || api._selectable(step.arguments) != null,
       bindings: (api) => {
         'group-label': api._groupLabels.bind,
         'trigger': api._triggers.bind,

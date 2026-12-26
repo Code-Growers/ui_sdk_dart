@@ -49,6 +49,10 @@ These refusals are for agents. Your own code changes the controllers as before, 
 
 An agent's undo through `SdkHistory` needs what its own step needs. `undoSource` returns the changes that it left as they are. An undo that your app or a person starts isn't held to that.
 
+An agent closes a dialog or popover only while a person can close it too, and not while its action runs. It can still press a button in it.
+
+An undo works on the control the change was made on, not on another one with the same name. For controls that leave the page and come back, keep their controller or put them in an `SdkObservationRecord` with the id of the record they show. Otherwise the undo leaves them as they are.
+
 When your code throws during a tool call, the agent only hears that it failed. Debug builds print the error with its stack. To get both in release builds too, like for your logs, pass `onError` to `AgentToolDispatcher`, `AgentToolRegistration`, `registerTools` or `registerFlutterAgentTools`.
 
 ## Ask a person first

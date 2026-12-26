@@ -1,3 +1,10 @@
+## 0.1.0-dev.22
+
+- Add `SdkObservationRecord`, which says which record the controls inside it show. Put it around controls that leave the page and come back, or keep their controllers, so that an undo still finds them. For native controls, put the id in `data-agent-record` on an element around them.
+- A step on a closed headless list asks about the marks that are known before the list opens to read the others.
+- A context menu whose `open` the app controls opens at the pointer, also when an agent reads the page in between.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.21.
+
 ## 0.1.0-dev.21
 
 - Native controls in a disabled `<fieldset>` are out of an agent's reach, as they are out of a person's: in every headless primitive and every finished component. Links there keep working for both.

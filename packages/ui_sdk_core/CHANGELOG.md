@@ -1,3 +1,15 @@
+## 0.1.0-dev.21
+
+- An agent closes a dialog or popover only while a person can close it too. It stays open while its action runs, while it can't be dismissed and no trigger in reach closes it, and while one like that is open inside it. An agent can still press a button in it. `close()` and the other calls of the app work as before.
+- A cancelled agent call is checked again after each wait and before the step runs. A step that already ran counts as done.
+- An undo and the `revert` of a stage change only the control the change was made on, not another one that took over its name. They know it by its controller, also with another label or `confirm`, or by its name in the same record.
+- **For apps:** a control that leaves the page and comes back takes an undo only when the app keeps its controller, or puts it in the new `SdkObservationRecord` of the renderers. Without either, the undo leaves it as it is and reports the change as failed.
+- `stageChanges` sets values only. A change that names a button is left out. A number that the control moved to its nearest step is in `applied` with the value it holds, and `revert` restores it.
+- A change that an agent asked for has the agent as its source in the history, also when the app hands the value over later in the same step.
+- When an agent picks an entry of a closed menu, the entry is checked again once the menu is open. If it is gone, disabled, renamed or needs another approval, the menu closes and the step is refused. The menu doesn't open for an entry it doesn't have or whose action still runs.
+- An agent can set a calendar or date picker range of up to 3660 days, unless `maxDays` says otherwise. Ranges that a person picks or the app sets have no such limit.
+- Add `surroundingRecord`, `readingShowsItems` and `rendered` to `ObservationPlacement`, `limits`, `takes`, `resolveHolder` and `resolveRecord` to `attach`, `limits` and `takes` to `ValueObservationBinding.bind`, `agentLimits` and `agentTakes` to `PrimitiveDefinition`, `closeLimit` and `closesOnLeave` to `DialogController`, `agentLimit` to `CalendarController`, `triggerInReach` to `DialogController.bindObservation` and `onAgentOpen` to `SdkMenuController.bindObservation`, for renderers and custom components.
+
 ## 0.1.0-dev.20
 
 - An agent's step on a control that a person can't use now is refused, and the message says why: a disabled field set, toolbar, toolbar group or trigger around it, a disabled or read-only editor of a trigger menu, or a modal over a text input. The app's own code changes these controls as before, apart from the trigger menu below.

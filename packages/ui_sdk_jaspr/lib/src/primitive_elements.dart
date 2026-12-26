@@ -428,6 +428,14 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     void Function()? Function(Set<String> missing)? show,
   }) {
     final owner = instance.context;
+    instance.readingShowsItems = (values) =>
+        show != null &&
+        values.expand(needed).any((item) {
+          return !slots.any(
+                (slot) => elements(owner, slot).any((part) => part.key == item),
+              ) &&
+              web.document.getElementById(id(item)) == null;
+        });
     instance.readItemMarks = (values) async {
       final wanted = {for (final value in values) value: needed(value).toSet()};
       Map<String, web.Element> onPage() {

@@ -563,6 +563,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
           );
         },
         disabled: () => widget.disabled || SdkFieldSet.disabledOf(context),
+        triggerInReach: () =>
+            !modal && c.mountedTriggers.isNotEmpty && !c.triggersDisabled,
       );
     }
     final w = widget;

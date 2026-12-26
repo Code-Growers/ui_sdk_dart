@@ -383,6 +383,31 @@ class CalendarController with ControllerNotifications {
     return true;
   }
 
+  /// The most days a range that an agent names can span, unless [maxDays] says
+  /// it. A person's own range has no such limit.
+  static const _agentSpan = 3660;
+
+  /// Why an agent's [step] can't set the range it names on the control called
+  /// [name], or null while it can.
+  String? agentLimit(AgentStep step, String name) {
+    if (mode != CalendarMode.range ||
+        maxDays != null ||
+        step.action != 'setValue') {
+      return null;
+    }
+    final days = [
+      if (step.arguments.firstOrNull case final List<Object?> items)
+        for (final item in items)
+          if (item is String) ?parseCivilDate(item),
+    ];
+    if (days.length != 2 ||
+        days.last.difference(days.first).inDays.abs() < _agentSpan) {
+      return null;
+    }
+    return 'An agent can set a range of up to $_agentSpan days on $name. '
+        'Choose a shorter one, or let a person pick it.';
+  }
+
   bool _writeAgentSelection(
     Object? raw,
     bool Function(Iterable<DateTime>) write,
@@ -444,6 +469,7 @@ class CalendarController with ControllerNotifications {
       locked: () => disabled || readOnly,
       read: () => value.map(isoDay).toList(),
       write: (v) => _writeAgentSelection(v, setValue),
+      limits: (step, name, _) => agentLimit(step, name),
       extraActions: () => agentActions(setValue),
     );
   }

@@ -68,6 +68,9 @@ class SdkObservationScope extends InheritedWidget {
       placement.resolvePosition = () => _WidgetObservationPosition.of(context);
       final row = SdkObservationRow.of(context);
       placement.surroundingRow = () => row == null || row.isEmpty ? null : row;
+      placement.surroundingRecord = SdkObservationRecord._readerOf(context);
+      placement.rendered = () =>
+          _ownerBuilds(context) ? WidgetsBinding.instance.endOfFrame : null;
       final disabled = SdkFieldSet.disabledOf(context);
       placement.surroundingDisabled = () => disabled;
       if (HostPrivacy.of(context) case final host?) {
@@ -117,6 +120,48 @@ class SdkObservationRow extends InheritedWidget {
 
   @override
   bool updateShouldNotify(SdkObservationRow old) => label != old.label;
+}
+
+/// Whether a widget of the app around [context] builds in the next frame, which
+/// can hand over other options.
+bool _ownerBuilds(BuildContext context) {
+  if (!context.mounted) return false;
+  var builds = false;
+  context.visitAncestorElements((element) {
+    builds = element.dirty && element.widget is! SdkPrimitive;
+    return !builds;
+  });
+  return builds;
+}
+
+/// Says which record the controls inside it show, like a user's id. An undo of a
+/// change then works on the control that shows the same record again, like after
+/// it left the page, and never on one that shows another record.
+///
+/// A control whose controller the app keeps doesn't need it.
+class SdkObservationRecord extends InheritedWidget {
+  const SdkObservationRecord({
+    super.key,
+    required this.id,
+    required super.child,
+  });
+
+  /// Compared with `==`.
+  final Object id;
+
+  /// Reads the record around [context], which can change before what is inside
+  /// it builds again.
+  static Object? Function() _readerOf(BuildContext context) {
+    context.dependOnInheritedWidgetOfExactType<SdkObservationRecord>();
+    final element = context
+        .getElementForInheritedWidgetOfExactType<SdkObservationRecord>();
+    return () => element?.mounted == true
+        ? (element!.widget as SdkObservationRecord).id
+        : null;
+  }
+
+  @override
+  bool updateShouldNotify(SdkObservationRecord old) => id != old.id;
 }
 
 /// Mounts one primitive instance and renders its current parts on state changes.

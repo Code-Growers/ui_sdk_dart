@@ -33,7 +33,10 @@ class ValueChange<T, R> {
   ValueChange(this.value, this.reason)
     : event = currentChangeEvent,
       _watch = currentChangeWatch {
-    _watch?.made++;
+    if (_watch case final watch?) {
+      watch.made++;
+      watch.requested.add(value);
+    }
   }
   final T value;
   final R reason;

@@ -1,3 +1,10 @@
+## 0.1.0-dev.19
+
+- Add `SdkObservationRecord`, which says which record the controls inside it show. Put it around controls that leave the page and come back, or keep their controllers, so that an undo still finds them.
+- The history names the agent as the source of its change when the app holds the value in its own state.
+- A context menu whose `open` the app controls opens at the pointer, also when an agent reads the page in between.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.21.
+
 ## 0.1.0-dev.18
 
 - Everything in a disabled `SdkFieldSet` is out of an agent's reach, as it is out of a person's: every headless primitive and every finished component, also `SdkCommand`, `SdkPagination`, `SdkCarousel` and `SdkResizable`.

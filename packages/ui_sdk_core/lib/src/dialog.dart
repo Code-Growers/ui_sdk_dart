@@ -95,7 +95,12 @@ class DialogController<P, R> with ControllerNotifications {
     P? payload,
     required bool Function() disabled,
     bool Function()? openFromTrigger,
+
+    /// Whether a person can press a trigger while it's open, which closes it.
+    /// Without it, the mounted triggers of a non-modal dialog tell.
+    bool Function()? triggerInReach,
   }) {
+    _triggerInReach = triggerInReach;
     binding.bind(
       registry,
       this,
@@ -110,12 +115,48 @@ class DialogController<P, R> with ControllerNotifications {
       locked: disabled,
       unavailable: () =>
           !isOpen && triggersDisabled ? 'its trigger is disabled' : null,
+      limits: (step, name, _) => closeLimit(step, name),
       write: (next) {
         if (!next) return close();
         return openFromTrigger?.call() ?? (open(payload: payload) != null);
       },
       extraActions: observationActions,
     );
+  }
+
+  bool Function()? _triggerInReach;
+
+  /// Why an agent's [step] can't close the popup called [name] now, since a
+  /// person can't close it either, or null while it can. Its own [close], and
+  /// every other call of the app, still does.
+  String? closeLimit(
+    AgentStep step,
+    String name, {
+    bool Function()? triggerInReach,
+  }) {
+    if (step.action != 'close' &&
+        (step.action != 'setOpen' || step.arguments.firstOrNull != false)) {
+      return null;
+    }
+    final why = _staysOpen(triggerInReach);
+    return why == null ? null : '$name stays open: $why.';
+  }
+
+  /// Whether leaving a trigger closes it now.
+  bool get closesOnLeave => false;
+
+  String? _staysOpen([bool Function()? triggerInReach]) {
+    if (!isOpen) return null;
+    if (_pendingAction != null) return 'its action is running';
+    // Closing it closes what is open inside it too.
+    for (final child in _children) {
+      if (child._staysOpen() case final why?) return 'inside it, $why';
+    }
+    if (dismissible || closesOnLeave) return null;
+    final inReach =
+        (triggerInReach ?? _triggerInReach)?.call() ??
+        !_modal && _triggers.isNotEmpty && !triggersDisabled;
+    return inReach ? null : "a person can't dismiss it";
   }
 
   final bool _controlled;

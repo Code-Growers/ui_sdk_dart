@@ -174,7 +174,6 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
 
   MenuAgentTrigger? agentTrigger() {
     if (!mounted || widget.disabled || !trigger.canRequestFocus) return null;
-    contextPoint = null;
     return (key: this, payload: widget.payload);
   }
 
@@ -793,6 +792,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
         );
       },
       primaryTrigger: agentTrigger,
+      onAgentOpen: () => contextPoint = null,
     );
     return PopupBackScope(
       open: c.open,

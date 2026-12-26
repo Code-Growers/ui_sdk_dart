@@ -137,6 +137,9 @@ class _NativeControl {
       resolvePosition: () => DomObservationPosition.of(node),
       resolveRow: () => nativeObservationRow(node),
       resolveSections: () => nativeObservationSections(node),
+      resolveRecord: () => node
+          .closest('[data-agent-record]')
+          ?.getAttribute('data-agent-record'),
       offLimits: metadata.offLimits,
       resolveOffLimits: () => observationOffLimits(node),
       placement: _nativePlacements[node] ??= _NativePlacement(),

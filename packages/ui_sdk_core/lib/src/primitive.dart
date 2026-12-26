@@ -152,6 +152,8 @@ class PrimitiveDefinition<O, S, A, P> {
     this.agentStepItems,
     this.agentUnavailable,
     this.agentRefusal,
+    this.agentLimits,
+    this.agentTakes,
     this.secretOptions,
     this.privateParent,
     this.offLimitsParent,
@@ -219,6 +221,15 @@ class PrimitiveDefinition<O, S, A, P> {
   /// Why it turned down a step, said of the control called `name`. Null leaves
   /// the reason to the registry.
   final String? Function(A api, AgentStep step, String name)? agentRefusal;
+
+  /// Why an agent can't take a step that the app's own call still can, like
+  /// closing a dialog that a person can't dismiss, said of the control called
+  /// `name`. Null lets the step.
+  final String? Function(A api, AgentStep step, String name)? agentLimits;
+
+  /// Whether it takes a step now. A closed menu isn't opened for one it would
+  /// refuse, like one that names no entry.
+  final bool Function(A api, AgentStep step)? agentTakes;
   final bool Function(O options)? secretOptions;
 
   /// A private enclosing control also redacts the names of its individual members.
@@ -632,6 +643,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
             secret == _secret &&
             offLimits == _offLimits &&
             confirm == _confirmation) {
+      context._control?.noteRecordSoon();
       return;
     }
     context._control?.detach(
@@ -707,6 +719,15 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
           : (step, name, secret) => context.mounted && !secret
                 ? definition.agentRefusal!(api, step, name)
                 : null,
+      limits: definition.agentLimits == null
+          ? null
+          : (step, name, _) => context.mounted
+                ? definition.agentLimits!(api, step, name)
+                : null,
+      takes: definition.agentTakes == null
+          ? null
+          : (step) => !context.mounted || definition.agentTakes!(api, step),
+      resolveHolder: _controller,
       reads: definition.agentReads == null
           ? null
           : () => definition.agentReads!(api),
@@ -721,6 +742,17 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
                 sameObservedValue(context.state, value);
       },
     );
+  }
+
+  /// The controller its caller supplies, which holds the value however often it
+  /// is mounted.
+  Object? _controller() {
+    final dynamic options = context.options;
+    try {
+      return options.controller;
+    } on NoSuchMethodError {
+      return null;
+    }
   }
 
   /// Whether its api, controller or options say it's disabled or read-only, to
@@ -828,6 +860,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
     } finally {
       context._handing = outer;
     }
+    context._control?.noteRecord();
     final told = context._told;
     context._told = toldBefore || told;
     if (outer || !context.mounted) return;

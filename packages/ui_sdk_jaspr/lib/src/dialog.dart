@@ -920,6 +920,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           return (component.trigger != null || nodes.length > 0) &&
               agentTrigger(nodes) == null;
         },
+        triggerInReach: () =>
+            kIsWeb &&
+            !component.modal &&
+            !c.alert &&
+            agentTrigger(triggers()) != null,
         openFromTrigger: !kIsWeb
             ? null
             : () {

@@ -181,10 +181,13 @@ class ImageCropperApi {
   bool get disabled => _controller.disabled || _context.formDisabled;
   bool get _locked => !_context.mounted || disabled;
 
-  bool setCrop(CropValue crop) => !_locked && _controller.setCrop(crop);
+  // A field set stops a person and an agent, not the app's own code.
+  bool get _refuses => !_context.mounted || _controller.disabled;
+
+  bool setCrop(CropValue crop) => !_refuses && _controller.setCrop(crop);
 
   /// Restores the initial crop.
-  bool reset() => !_locked && _controller.reset();
+  bool reset() => !_refuses && _controller.reset();
 
   ImageCropperController _build({required bool keep}) {
     final o = options;

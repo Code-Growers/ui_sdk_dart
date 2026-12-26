@@ -239,7 +239,9 @@ class DatePickerApi {
 
   bool setOpen(bool open) =>
       _context.mounted &&
-      (open && disabled ? false : _controller.setOpen(open));
+      (open && _controller.calendar.disabled
+          ? false
+          : _controller.setOpen(open));
 
   /// Restores the default selection when the owning form resets.
   void reset() {
@@ -347,7 +349,11 @@ class DatePickerApi {
 
   bool _restore(Object? input) {
     final parsed = _parseIso(input);
-    return parsed != null && _context.mounted && _controller.restore(parsed);
+    if (parsed == null || !_context.mounted) return false;
+    // An agent can't bring back a date it couldn't pick now.
+    return currentChangeSource == ChangeSource.agent
+        ? setValue(parsed)
+        : _controller.restore(parsed);
   }
 
   DatePickerInputState _input(bool end) {

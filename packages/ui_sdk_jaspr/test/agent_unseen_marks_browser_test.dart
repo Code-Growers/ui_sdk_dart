@@ -765,7 +765,7 @@ void main() {
     expect(c.value, null);
   });
 
-  testClient('a marked text field that a modal covers while a person decides '
+  testClient('a text field that a modal covers while a person decides '
       'keeps its text', (tester) async {
     final marked = InputController(), plain = InputController();
     final dialog = DialogController<void, void>();
@@ -830,11 +830,11 @@ void main() {
 
     expect(await covered('Marked'), AgentStatus.covered);
     expect(marked.value, '');
-    expect(await covered('Plain'), done);
+    expect(await covered('Plain'), AgentStatus.covered);
     expect(await covered('Code'), AgentStatus.covered);
     expect(await covered('Note'), AgentStatus.covered);
     expect(await covered('Own'), AgentStatus.covered);
-    expect(await covered('Free'), done);
+    expect(await covered('Free'), AgentStatus.covered);
 
     // Also behind a modal that the browser alone opens.
     final bare = el('bare') as web.HTMLDialogElement;

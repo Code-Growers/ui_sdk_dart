@@ -1,3 +1,14 @@
+## 0.1.0-dev.18
+
+- Everything in a disabled `SdkFieldSet` is out of an agent's reach, as it is out of a person's: every headless primitive and every finished component, also `SdkCommand`, `SdkPagination`, `SdkCarousel` and `SdkResizable`.
+- `disabled` on `SdkMenuPart`, `SdkMenuTriggerPart`, `SdkDialogTrigger` and `SdkPopoverTrigger` counts for agents too. A popup whose triggers are all disabled stays closed for them, also a headless one in `SdkPopoverPart`, `SdkDialogPart` or `SdkDrawerPart`, and the app can still open it.
+- A trigger menu waits while the `SdkTokenInput` on its controller is disabled or read-only.
+- A toggle group in a disabled toolbar or toolbar group takes no steps.
+- A step on an `SdkInput`, `SdkPasswordInput` or headless text input stops while a modal or another route covers it.
+- Add `onError` to `registerFlutterAgentTools`, which gets what the app throws during an agent's call, also in release builds.
+- `observe: false` on `SdkColorPicker` and `SdkImageCropper` leaves out their sliders too. Add `observe` to `SdkSlider`.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.20.
+
 ## 0.1.0-dev.17
 
 - The menus of a menubar, the sliders of a color picker and an image cropper, and the month and year selects of a calendar are private when the component around them is secret or off limits. With `observe: false` on a calendar or date picker, agents don't see its selects either.

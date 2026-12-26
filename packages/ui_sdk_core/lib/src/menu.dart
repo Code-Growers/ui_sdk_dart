@@ -950,6 +950,20 @@ class SdkMenuController with ControllerNotifications {
 
   bool back() => _path.isNotEmpty && syncSubmenuClosed(_path.last);
 
+  Iterable<MenuAgentTrigger? Function()> _triggersOf(String? owner) => [
+    for (final entry in _agentTriggers)
+      if (entry.owner == owner) entry.resolve,
+  ];
+
+  /// Whether a mounted trigger of [owner], or of no owner, can be used now, or
+  /// null while none is mounted.
+  bool? agentTriggersUsable({String? owner}) {
+    final triggers = {..._triggersOf(null), ..._triggersOf(owner)};
+    return triggers.isEmpty
+        ? null
+        : triggers.any((resolve) => resolve() != null);
+  }
+
   void bindObservation(
     ValueObservationBinding<bool> binding,
     ObservationRegistry? registry, {
@@ -959,16 +973,15 @@ class SdkMenuController with ControllerNotifications {
     MenuAgentTrigger? Function()? primaryTrigger,
     String? triggerOwner,
   }) {
+    MenuAgentTrigger? usable() =>
+        primaryTrigger?.call() ??
+        _triggersOf(
+          triggerOwner,
+        ).map((resolve) => resolve()).nonNulls.firstOrNull;
     bool setAgentOpen(bool next) {
       if (open == next) return true;
       if (!next || primaryTrigger == null) return setOpen(next);
-      final trigger =
-          primaryTrigger() ??
-          _agentTriggers
-              .where((entry) => entry.owner == triggerOwner)
-              .map((entry) => entry.resolve())
-              .nonNulls
-              .firstOrNull;
+      final trigger = usable();
       if (trigger == null) return false;
       return triggerFrom(trigger.key, payload: trigger.payload, toggle: false);
     }
@@ -982,6 +995,9 @@ class SdkMenuController with ControllerNotifications {
       read: () => open,
       write: setAgentOpen,
       locked: () => false,
+      unavailable: () => open || primaryTrigger == null || usable() != null
+          ? null
+          : 'its trigger is disabled',
       label: label,
       resolveRow: resolveRow,
       resolveSections: resolveSections,

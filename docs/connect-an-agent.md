@@ -41,6 +41,16 @@ The checkboxes and toggles of a private group are private too, and so are the me
 
 Fields for passwords, one-time codes and payment cards are secret without a mark, also while a password is shown. Take a mark off only when agents may read the value the control holds then. The first change after that doesn't tell them the value before it, and a private control that leaves the page isn't remembered with its value.
 
+## What a person can't use
+
+A step on a control that a person can't use now is refused, and the result's `message` says why. That covers a control that is disabled or read-only, one in a disabled field set or toolbar, a popup whose triggers are all disabled, a trigger menu whose editor is locked, and a text input behind a modal. In Jaspr, links in a disabled `<fieldset>` still work, as they do for a person.
+
+These refusals are for agents. Your own code changes the controllers as before, and only their own rules can stop it, like a trigger menu that inserts nothing while its editor is locked.
+
+An agent's undo through `SdkHistory` needs what its own step needs. `undoSource` returns the changes that it left as they are. An undo that your app or a person starts isn't held to that.
+
+When your code throws during a tool call, the agent only hears that it failed. Debug builds print the error with its stack. To get both in release builds too, like for your logs, pass `onError` to `AgentToolDispatcher`, `AgentToolRegistration`, `registerTools` or `registerFlutterAgentTools`.
+
 ## Ask a person first
 
 Mark what a person must approve. A marked step runs only when `allow` returns true, and without an `allow` callback it returns `AgentStatus.confirmationRequired`. Steps on anything you don't mark run without asking, unless your `allow` refuses them.
@@ -56,9 +66,9 @@ On a single item, `data-agent-confirm` counts in `SdkListbox`, `SdkTree`, `SdkRa
 
 A headless navigation menu and a headless command palette don't read the mark of a single item, and a date input has no items to mark. Set `confirm` on the `SdkPrimitive` or put the mark around the component there. In a headless command palette, `confirm` on a `CommandItem` isn't asked for either: a step there only moves the highlight, and agents can't run a command.
 
-The marks of a list that is closed when the step runs count too, and so do those of a tree row that is collapsed or outside the rendered window. The finished components build what they need for that out of sight, so nothing opens. A headless select, combobox, autocomplete, menu or tree opens for a moment and closes again before the browser paints, and the person's focus and scroll position stay. The mark of a headless trigger menu's command is read as it's chosen, and counts for its arguments too. When a mark can't be read, like that of an item your own parts leave out, the step asks a person whether it may run. `confirm` in the data needs no markup, so use it where you can.
+The marks of a list that is closed when the step runs count too, and so do those of a tree row that is collapsed or outside the rendered window. The finished components build what they need for that out of sight, so nothing opens. In Jaspr, a headless select, combobox, autocomplete, menu or tree opens for a moment and closes again before the browser paints, and the person's focus and scroll position stay. Your `onOpenChange` or `onExpand` handler runs for that. The mark of a headless trigger menu's command is read as it's chosen, and counts for its arguments too. When a mark can't be read, like that of an item your own parts leave out, the step asks a person whether it may run. `confirm` in the data needs no markup, so use it where you can.
 
-`allow` gets the control with all marks the step meets in `control.confirm`, and the step as it will run, with an item's value instead of its label and the whole text of a button. When the control or its items change while a person decides, or a modal covers a marked text field, the step stops, and a new mark is asked about too. A label that several items share is refused: name the item by its value.
+`allow` gets the control with all marks the step meets in `control.confirm`, and the step as it will run, with an item's value instead of its label and the whole text of a button. When the control or its items change while a person decides, or a modal covers a text input, the step stops, and a new mark is asked about too. A label that several items share is refused: name the item by its value.
 
 Another `act` waits until a person has answered. `stageChanges`, `revert` and the `undoSourceAsync` and `seekAsync` of a history with `allow` wait too, unless your `allow` callback calls them, like to preview the change a person decides on: those run at once. When a step's button starts such an undo, the next step waits for it too. A question of an undo or seek that nobody answers within the registry's `confirmationTimeout` counts as a no and ends it. An event handler of the dialog you show runs outside the callback, so stage there only after the answer. It can still revert what the callback staged.
 

@@ -142,7 +142,7 @@ class ToggleGroupApi {
         if (_itemOrder case final read?) {
           _releaseOrder = controller.bindItemOrder(read);
         }
-        detachForm = controller.bindFormDisabled(() => disabled);
+        detachForm = controller.bindFormDisabled(() => _disabled);
         controller.addListener(sync);
       } else if (options.controller == null) {
         controller._settings = options;
@@ -338,11 +338,11 @@ class ToggleGroupApi {
 
   /// Whether agents may not see or change the group, nor its toggles.
   bool get offLimits => _context.observationOffLimits;
-  bool get disabled =>
-      _context.options.disabled ||
-      controller.disabled ||
-      ToolbarController.disables(controller) ||
-      _context.formDisabled;
+  bool get disabled => _disabled || ToolbarController.disables(controller);
+
+  // The app's own code can still press what only a toolbar around it locks.
+  bool get _disabled =>
+      _context.options.disabled || controller.disabled || _context.formDisabled;
   List<String> get value => _context.state;
   bool isPressed(String key) => value.contains(key);
   bool setValue(
@@ -351,7 +351,6 @@ class ToggleGroupApi {
     Object? event,
   }) =>
       _context.mounted &&
-      !(disabled && currentChangeSource == ChangeSource.agent) &&
       controller.setValue(next, reason: reason, event: event);
   bool toggle(
     String key, {
@@ -359,7 +358,7 @@ class ToggleGroupApi {
     Object? event,
   }) =>
       _context.mounted &&
-      !disabled &&
+      !_disabled &&
       controller.toggle(key, reason: reason, event: event);
   void focus([String? key]) {
     if (_context.mounted) controller.focus(key);

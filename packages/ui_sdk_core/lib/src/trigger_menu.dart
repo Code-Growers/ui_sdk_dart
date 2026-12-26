@@ -915,6 +915,22 @@ class TriggerMenuController with ControllerNotifications {
     return inserted;
   }
 
+  final _locks = <Object, bool Function()>{};
+
+  /// Tells whether the editor the renderer mounts is disabled or read-only.
+  /// Returns what ends that.
+  void Function() bindEditorLocked(bool Function() read) {
+    final view = Object();
+    _locks[view] = read;
+    return () => _locks.remove(view);
+  }
+
+  /// Whether nobody can write in the editor now, so nothing can be chosen.
+  bool get editorLocked =>
+      editorAdapter?.isReadOnly?.call() == true ||
+      _tokenEditor?.locked == true ||
+      _locks.isNotEmpty && _locks.values.every((read) => read());
+
   void bindObservation(
     ValueObservationBinding<bool> binding,
     ObservationRegistry? registry, {
@@ -933,9 +949,7 @@ class TriggerMenuController with ControllerNotifications {
       read: () => open,
       write: setOpen,
       locked: () =>
-          _disposed ||
-          editorAdapter?.isReadOnly?.call() == true ||
-          editorLocked?.call() == true,
+          _disposed || this.editorLocked || editorLocked?.call() == true,
       items: agentChoices,
       stepConfirms: agentConfirms,
       extraActions: () => {
@@ -1006,7 +1020,7 @@ class TriggerMenuController with ControllerNotifications {
 
   bool accept({String? key, bool tab = false}) {
     final m = match;
-    if (m == null) return false;
+    if (m == null || editorLocked) return false;
     final chosen = items
         .where((o) => o.value == (key ?? active) && !o.disabled)
         .firstOrNull;

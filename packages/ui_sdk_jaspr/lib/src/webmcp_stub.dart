@@ -7,4 +7,5 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 void Function() registerTools(
   ObservationRegistry registry, {
   required AgentAllow allow,
+  AgentToolError? onError,
 }) => () {};

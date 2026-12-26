@@ -481,8 +481,10 @@ final accordionPrimitive =
           ),
       api: AccordionApi._,
       observedKey: 'value',
-      restore: (api, value) =>
-          api.controller.setValue(value) && api.controller._sameValue(value),
+      // A disabled section stays as it is for an agent.
+      restore: (api, value) => currentChangeSource == ChangeSource.agent
+          ? api._actions()['setValue']?.call([value]) == true
+          : api.controller.setValue(value) && api.controller._sameValue(value),
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),
       agentReads: (api) => {'multiple': () => api.controller.multiple},

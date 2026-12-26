@@ -73,6 +73,10 @@ class _TokenEditor extends State<SdkTokenInput>
     });
   }).toJS;
 
+  late void Function() releaseLocked;
+  // A menu on the same controller doesn't write into a locked editor.
+  void bindLocked() => releaseLocked = c.bindLocked(() => !editable);
+
   late TokenAnnouncements announcements;
   String announcement = '';
 
@@ -92,6 +96,7 @@ class _TokenEditor extends State<SdkTokenInput>
   void initState() {
     super.initState();
     announcements = TokenAnnouncements(c.value);
+    bindLocked();
     if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
   }
@@ -101,6 +106,8 @@ class _TokenEditor extends State<SdkTokenInput>
     super.didUpdateComponent(old);
     if (old.controller != c) {
       old.controller.removeListener(update);
+      releaseLocked();
+      bindLocked();
       announcements = TokenAnnouncements(c.value);
       announcement = '';
       if (rendersOnClient(context)) c.addListener(update);
@@ -111,6 +118,7 @@ class _TokenEditor extends State<SdkTokenInput>
   void dispose() {
     if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
     observation.dispose();
+    releaseLocked();
     c.removeListener(update);
     super.dispose();
   }

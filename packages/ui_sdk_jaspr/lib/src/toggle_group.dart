@@ -135,6 +135,9 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
 
   @override
   Component build(BuildContext context) {
+    final toolbar = joinedToolbar(context);
+    final toolbarDisabled =
+        toolbar != null && (toolbar.disabled || toolbarGroupDisabled(context));
     c.bindObservation(
       observation,
       SdkObservationScope.of(context, placement: observation),
@@ -142,7 +145,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       resolveLabel: () =>
           observationRootName(root.currentNode, component.label),
       resolveSections: () => nativeObservationSections(root.currentNode),
-      inheritedDisabled: () => fieldsetDisabled,
+      inheritedDisabled: () => fieldsetDisabled || toolbarDisabled,
       resolveSecret: () => observationSecret(root.currentNode),
       itemDisabled: (key) => observationItemDisabled(root.currentNode, id(key)),
       itemConfirm: (key) {
@@ -156,7 +159,6 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       },
     );
     final orientation = c.roving.vertical ? 'vertical' : 'horizontal';
-    final toolbar = joinedToolbar(context);
     if (!identical(toolbar, this.toolbar)) {
       leaveToolbar(joined);
       this.toolbar = toolbar;
@@ -167,10 +169,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
           for (final item in c.items) toolbarValue(item.value),
       }),
     );
-    final disabled =
-        c.disabled ||
-        fieldsetDisabled ||
-        toolbar != null && (toolbar.disabled || toolbarGroupDisabled(context));
+    final disabled = c.disabled || fieldsetDisabled || toolbarDisabled;
     String? join(ToggleItem item) {
       if (toolbar == null) return null;
       final value = toolbarValue(item.value);

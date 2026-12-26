@@ -5,6 +5,7 @@ import 'controller.dart';
 import 'menu.dart';
 import 'observation.dart';
 import 'popover.dart' show PointerPosition;
+import 'popup_triggers.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';
 
@@ -216,6 +217,27 @@ class MenuApi {
   /// A group's id. A name with spaces still makes one id.
   String groupId(String group) => '$id-group-${Uri.encodeComponent(group)}';
 
+  late final _triggers = PopupTriggers(_context);
+
+  /// Whether a rendered trigger can be used now, or null while none is
+  /// rendered. The renderer asks `enabled` with the props of a trigger part.
+  void bindRenderedTriggers(
+    bool? Function(bool Function(Map<String, Object?> props) enabled) usable,
+  ) {
+    if (_context.mounted) _triggers.rendered = usable;
+  }
+
+  String? get _unavailable {
+    if (_controller.open) return null;
+    // A hosted trigger registers itself. One read for its state only says
+    // nothing of whether that one is disabled.
+    return switch (_controller.agentTriggersUsable(owner: id)) {
+      true => null,
+      false => _triggers.usable ? null : 'its trigger is disabled',
+      null => _triggers.unavailable,
+    };
+  }
+
   bool setOpen(bool open) => _context.mounted && _controller.setOpen(open);
 
   void _use(SdkMenuController next, {bool owned = false}) {
@@ -353,22 +375,25 @@ class MenuApi {
     );
   }
 
-  MenuContextTriggerState _contextTrigger(MenuTriggerProps props) => (
-    open: _controller.open && _controller.activeTrigger == props.id,
-    disabled: props.disabled,
-    openAt: ({point}) {
-      if (!_context.mounted || props.disabled) return;
-      _controller.triggerFrom(
-        props.id,
-        payload: props.payload,
-        toggle: false,
-        reason: MenuReason.contextTrigger,
-        anchor: point == null
-            ? null
-            : (x: point.x, y: point.y, width: 0, height: 0),
-      );
-    },
-  );
+  MenuContextTriggerState _contextTrigger(MenuTriggerProps props) {
+    _triggers.saw(props.id, disabled: props.disabled);
+    return (
+      open: _controller.open && _controller.activeTrigger == props.id,
+      disabled: props.disabled,
+      openAt: ({point}) {
+        if (!_context.mounted || props.disabled) return;
+        _controller.triggerFrom(
+          props.id,
+          payload: props.payload,
+          toggle: false,
+          reason: MenuReason.contextTrigger,
+          anchor: point == null
+              ? null
+              : (x: point.x, y: point.y, width: 0, height: 0),
+        );
+      },
+    );
+  }
 
   /// The entries an agent can select, those of submenus included.
   List<MenuEntry> _agentEntries() {
@@ -439,18 +464,27 @@ final menuPrimitive =
       restore: (api, open) => api.setOpen(open),
       agentActions: (_, api) => api._agentActions(),
       agentItems: (_, api) => api._agentItems(),
-      bindings: (api) => {'group-label': api._groupLabels.bind},
+      agentUnavailable: (api) => api._unavailable,
+      bindings: (api) => {
+        'group-label': api._groupLabels.bind,
+        'trigger': api._triggers.bind,
+        'context-trigger': api._triggers.bind,
+      },
       parts: (_, api) => (
-        trigger: PrimitiveSlot<MenuTriggerProps, MenuTriggerState>(
-          (props) => (
+        trigger: PrimitiveSlot<MenuTriggerProps, MenuTriggerState>((props) {
+          // Read for its state only, beside a trigger that is hosted.
+          if (api.controller.agentTriggersUsable(owner: api.id) == null) {
+            api._triggers.saw(props.id, disabled: props.disabled);
+          }
+          return (
             open: api.controller.open,
             expanded:
                 api.controller.open &&
                 (api.controller.activeTrigger == null ||
                     api.controller.activeTrigger == props.id),
             menu: api.id,
-          ),
-        ),
+          );
+        }),
         content: PrimitiveSlot<void, MenuContentState>(
           (_) => (
             open: api.controller.open,

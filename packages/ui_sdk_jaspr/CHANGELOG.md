@@ -1,3 +1,16 @@
+## 0.1.0-dev.21
+
+- Native controls in a disabled `<fieldset>` are out of an agent's reach, as they are out of a person's: in every headless primitive and every finished component. Links there keep working for both.
+- The area of a color picker and the handles of an image cropper stop in a disabled `<fieldset>` too, for a person as well.
+- `disabled` on `SdkMenuPart` and `SdkMenuTriggerPart` counts for agents too. `SdkMenu.disabled` also disables an `externalTrigger`, with `aria-disabled` on its element, and the `triggerShortcut`.
+- A trigger menu waits while the `SdkTokenInput` on its controller is disabled or read-only.
+- A toggle group in a disabled toolbar or toolbar group takes no steps.
+- A step on an `SdkInput`, `SdkPasswordInput`, headless text input or native text field stops while a modal covers it.
+- Add `onError` to `registerTools`, which gets what the app throws during an agent's call, also in release builds.
+- A headless select, combobox, autocomplete, menu or tree can open for a moment during an agent's step, to read the marks of items that aren't on the page. Its `onOpenChange`, `onExpand` and similar handlers run for that.
+- Snapshots of long pages with many rows are fast again.
+- Includes the fixes of `ui_sdk_core` 0.1.0-dev.20.
+
 ## 0.1.0-dev.20
 
 - `data-agent-secret` and `data-agent-hidden` around the place an `SdkPortal` is declared in count for its content, also for the titles of dialogs and popovers.

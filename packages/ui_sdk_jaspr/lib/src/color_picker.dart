@@ -1,5 +1,6 @@
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+import 'fieldset_state.dart';
 import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'eye_dropper_stub.dart'
@@ -38,7 +39,18 @@ class SdkColorPicker extends StatefulComponent {
   State<SdkColorPicker> createState() => _Picker();
 }
 
-class _Picker extends State<SdkColorPicker> {
+class _Picker extends State<SdkColorPicker> with FieldsetState<SdkColorPicker> {
+  final root = GlobalNodeKey<web.HTMLElement>();
+  @override
+  web.HTMLElement? get fieldsetControl => root.currentNode;
+  bool get disabled => c.disabled || fieldsetDisabled;
+  @override
+  void onFieldsetDisabledChanged(bool disabled) {
+    if (!disabled || pointer == null) return;
+    pointer = null;
+    c.commit(ColorReason.drag);
+  }
+
   ColorPickerController get c => component.controller;
   final observation = ValueObservationBinding<String>();
   int? pointer;
@@ -134,6 +146,7 @@ class _Picker extends State<SdkColorPicker> {
               'linear-gradient(to right,${[for (var j = 0; j <= 8; j++) c.areaColorAt(j / 8, i / 23).format(c.space)].join(',')}) 0 ${100 * i / 23}% / 100% 4.4% no-repeat',
           ].join(',');
     return div(
+      key: root,
       id: w.id,
       attributes: {
         'role': 'group',
@@ -152,8 +165,8 @@ class _Picker extends State<SdkColorPicker> {
             'aria-valuetext':
                 '${c.xAxis.name} ${c.channelValue(c.xAxis)}, ${c.yAxis.name} ${c.channelValue(c.yAxis)}',
             'aria-readonly': c.readOnly.toString(),
-            'aria-disabled': c.disabled.toString(),
-            'tabindex': c.disabled ? '-1' : '0',
+            'aria-disabled': disabled.toString(),
+            'tabindex': disabled ? '-1' : '0',
             'style':
                 'position:relative;height:8rem;touch-action:none;background:$background',
           },
@@ -163,10 +176,7 @@ class _Picker extends State<SdkColorPicker> {
             'click': (_) {},
             'pointerdown': (event) {
               final e = event as web.PointerEvent;
-              if (pointer != null ||
-                  c.disabled ||
-                  c.readOnly ||
-                  e.button != 0) {
+              if (pointer != null || disabled || c.readOnly || e.button != 0) {
                 return;
               }
               pointer = e.pointerId;
@@ -197,7 +207,7 @@ class _Picker extends State<SdkColorPicker> {
                 'ArrowUp' || 'ArrowDown' => c.yAxis,
                 _ => null,
               };
-              if (axis != null && !c.disabled && !c.readOnly) {
+              if (axis != null && !disabled && !c.readOnly) {
                 e.preventDefault();
                 // A held key commits once, when it comes up.
                 c.holdKey();

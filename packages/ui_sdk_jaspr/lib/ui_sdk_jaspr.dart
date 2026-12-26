@@ -73,7 +73,7 @@ import 'package:universal_web/web.dart' as web;
 
 export 'src/avatar.dart';
 export 'src/separator.dart';
-export 'src/primitive.dart' hide enclosingParts, stopMarkedBehindModal;
+export 'src/primitive.dart' hide enclosingParts, stopBehindModal;
 export 'src/dom_part.dart';
 export 'src/dialog_layer.dart' show bindPersistentLayer;
 export 'src/dialog_part.dart';

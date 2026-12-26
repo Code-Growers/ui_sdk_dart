@@ -1,6 +1,7 @@
 import 'controller_form_field.dart';
 import 'editor_placeholder.dart';
 import 'primitive.dart' show SdkObservationScope;
+import 'shortcuts.dart' show behindModal;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
@@ -89,6 +90,8 @@ class _InputState extends State<SdkInput> {
     super.didChangeDependencies();
     inheritedDisabled = SdkFieldSet.disabledOf(context);
     registry = SdkObservationScope.of(context, placement: observation);
+    // A person can't write in a text input behind a modal.
+    observation.surroundingInert = () => mounted && behindModal(context);
     observe();
   }
 

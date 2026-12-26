@@ -27,7 +27,12 @@ class SdkSlider extends StatefulWidget {
     this.locale,
     this.restorationId,
     this.onSaved,
+    this.observe = true,
   });
+
+  /// Whether this reports the slider to agents itself. A component that is
+  /// built from it can leave that out.
+  final bool observe;
   final SliderController controller;
   final SliderThumbAlignment thumbAlignment;
   final String Function(int) thumbLabel;
@@ -272,7 +277,7 @@ class _SliderState extends State<SdkSlider>
     builder: (_) => ControllerView<List<double>>(
       controller: c,
       bindObservation: (binding, registry) => binding.bind(
-        registry,
+        widget.observe ? registry : null,
         c,
         component: 'slider',
         key: 'values',

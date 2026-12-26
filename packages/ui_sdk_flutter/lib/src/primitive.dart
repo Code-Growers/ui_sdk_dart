@@ -68,6 +68,8 @@ class SdkObservationScope extends InheritedWidget {
       placement.resolvePosition = () => _WidgetObservationPosition.of(context);
       final row = SdkObservationRow.of(context);
       placement.surroundingRow = () => row == null || row.isEmpty ? null : row;
+      final disabled = SdkFieldSet.disabledOf(context);
+      placement.surroundingDisabled = () => disabled;
       if (HostPrivacy.of(context) case final host?) {
         placement.surroundingSecret = () => host.observationSecret;
         placement.surroundingOffLimits = () => host.observationOffLimits;
@@ -177,11 +179,37 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       confirm: widget.confirm,
     );
     if (instance.api is TextInputApi) {
-      // An approved step on a marked text input stops behind a modal. One
-      // without a mark takes text there as before.
-      instance.surroundingInert = () =>
-          widget.confirm != null && mounted && behindModal(context);
+      // A person can't write in a text input behind a modal.
+      instance.surroundingInert = () => mounted && behindModal(context);
       instance.resolveRenderedSecret = readsSensitive;
+    }
+    // A trigger can be in a disabled field set of its own.
+    bool? triggersUsable(
+      List<String> slots,
+      bool Function(Map<String, Object?> props) enabled,
+    ) {
+      if (!mounted) return null;
+      final triggers = renderedParts('', slots: slots.toSet());
+      return triggers.isEmpty
+          ? null
+          : triggers.any(
+              (part) =>
+                  enabled(part.props) && !SdkFieldSet.disabledOf(part.element),
+            );
+    }
+
+    if (instance.api case DialogApi api) {
+      api.bindRenderedTriggers(
+        (enabled) => triggersUsable(['trigger'], enabled),
+      );
+    } else if (instance.api case PopoverApi api) {
+      api.bindRenderedTriggers(
+        (enabled) => triggersUsable(['trigger'], enabled),
+      );
+    } else if (instance.api case MenuApi api) {
+      api.bindRenderedTriggers(
+        (enabled) => triggersUsable(['trigger', 'context-trigger'], enabled),
+      );
     }
     if (instance.api case AccordionApi api) {
       api.renderedChoices = () => accordionChoices(api);
@@ -647,31 +675,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     return result;
   }
 
-  void syncFieldset() {
-    if (instance.api is AccordionApi ||
-        instance.api is ToggleGroupApi ||
-        instance.api is CollapsibleApi ||
-        instance.api is ToolbarApi ||
-        instance.api is CheckApi ||
-        instance.api is RadioGroupApi ||
-        instance.api is CheckboxGroupApi ||
-        instance.api is SliderApi ||
-        instance.api is RatingApi ||
-        instance.api is NumberInputApi ||
-        instance.api is TextInputApi ||
-        instance.api is FieldApi ||
-        instance.api is ListboxApi ||
-        instance.api is TreeApi ||
-        instance.api is DateInputApi ||
-        instance.api is OtpInputApi ||
-        instance.api is ButtonApi ||
-        instance.api is FieldSetApi ||
-        instance.api is InputGroupApi ||
-        identical(instance.definition, fieldGroupPrimitive) ||
-        instance.api is ToggleApi) {
+  void syncFieldset() =>
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
-    }
-  }
 
   ObservationRegistry? inheritedRegistry;
   void bindObserver() => instance.setObserver(

@@ -1,3 +1,15 @@
+## 0.1.0-dev.20
+
+- An agent's step on a control that a person can't use now is refused, and the message says why: a disabled field set, toolbar, toolbar group or trigger around it, a disabled or read-only editor of a trigger menu, or a modal over a text input. The app's own code changes these controls as before, apart from the trigger menu below.
+- A closed menu, dialog or popover goes by its triggers. When all of them are disabled, an agent doesn't open it or pick from it. Each trigger part on the page counts on its own.
+- Two of these stop a person too: a headless tree in a disabled field set takes no press, and a trigger menu inserts nothing while its editor is locked, also through `accept` and `choose` of its controller.
+- An agent dismisses only toasts that are shown and can be dismissed.
+- An agent's undo needs what its own step needs. It leaves a control that is disabled, read-only or behind a modal as it is, and doesn't bring back a disabled item. An undo by the app or a person isn't held to this, and works again in groups with an item that is off limits or secret.
+- When the app throws during an agent's tool call, the agent only hears that it failed. Debug builds print the error with its stack, and the new `onError` of `AgentToolDispatcher` and `AgentToolRegistration` gets both in release builds too.
+- `none` as the lightness of an `oklch` or `oklab` color counts as 0, as in CSS, and no longer throws.
+- The docs of `safeHref` say that Flutter's `onNavigate` still gets the addresses it refuses.
+- Add `surroundingDisabled` to `ObservationPlacement`, `ObservationRegistry.pass`, `unavailable` and `locked` to `attach`, `unavailable` to `ValueObservationBinding.bind`, `agentUnavailable` and `agentRefusal` to `PrimitiveDefinition`, `enabled` to `DialogController.registerTrigger`, `bindFormDisabled` to `ToolbarController`, `bindLocked` to `TokenInputController` and `bindEditorLocked` to `TriggerMenuController`, for renderers and custom components.
+
 ## 0.1.0-dev.19
 
 - What is secret or off limits for agents stays so in more places: the results and refusals of steps, the lists of closed and off-page places, and the parts and members of a private control. Controls that nobody marked work as before.

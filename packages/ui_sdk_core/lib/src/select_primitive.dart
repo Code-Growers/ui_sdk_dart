@@ -275,7 +275,7 @@ class SelectApi {
   /// Chooses [values]. The [event] behind the change reaches onValueChange.
   bool setValue(List<String> values, {Object? event}) =>
       _context.mounted &&
-      !disabled &&
+      !_controller.disabled &&
       withChangeEvent(event, () => _controller.setValues(values));
 
   /// Restores the default selection when the owning form resets.

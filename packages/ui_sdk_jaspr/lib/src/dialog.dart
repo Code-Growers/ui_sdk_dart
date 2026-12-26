@@ -1205,6 +1205,12 @@ class SdkDialogTrigger<P, R> extends StatefulComponent {
 class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   late void Function() detachTrigger;
   final triggerKey = GlobalNodeKey<web.HTMLButtonElement>();
+  void attachTrigger() => detachTrigger = component.controller.registerTrigger(
+    triggerKey,
+    enabled: () =>
+        !component.disabled &&
+        (!kIsWeb || canUsePopupTrigger(triggerKey.currentNode)),
+  );
   late final key = ((web.KeyboardEvent event) {
     if (!isKeyEvent(event)) return;
     final w = component, keys = w.shortcut, el = triggerKey.currentNode;
@@ -1237,7 +1243,7 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   @override
   void initState() {
     super.initState();
-    detachTrigger = component.controller.registerTrigger(triggerKey);
+    attachTrigger();
     if (kIsWeb && component.shortcut != null) {
       web.document.addEventListener('keydown', key);
     }
@@ -1248,7 +1254,7 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
     super.didUpdateComponent(old);
     if (old.controller != component.controller) {
       detachTrigger();
-      detachTrigger = component.controller.registerTrigger(triggerKey);
+      attachTrigger();
     }
     if (!kIsWeb) return;
     if (old.shortcut == null && component.shortcut != null) {

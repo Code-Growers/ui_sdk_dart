@@ -10,6 +10,10 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 /// Dart lists hold their value as a list of keys, so upstream's `null` is an
 /// empty list here, and their public `setValue` takes no reason: the guard is
 /// what refuses it. Toggles, radio groups and checkbox groups take the reason.
+///
+/// A select's and a combobox's `setValue` is also how the app sets one in a
+/// disabled field set, which stays possible, also when an agent's step runs the
+/// app's handler. The agent's own step and undo are refused before they get here.
 typedef _Guard = String;
 const _guards = ['disabled', 'readOnly', 'formDisabled'];
 
@@ -214,10 +218,12 @@ void main() {
     for (final MapEntry(key: name, value: create) in lists.entries) {
       for (final multiple in [false, true]) {
         for (final guard in _guards) {
-          test('is refused by a $guard $name, multiple: $multiple', () async {
+          final appSets = guard == 'formDisabled' && name != 'listbox';
+          final does = appSets ? 'still sets' : 'is refused by';
+          test('$does a $guard $name, multiple: $multiple', () async {
             final list = await created(create, multiple, guard);
-            expect(list.setValue(['b']), isFalse);
-            expect(list.state, isEmpty);
+            expect(list.setValue(['b']), appSets);
+            expect(list.state, appSets ? ['b'] : isEmpty);
           });
         }
       }

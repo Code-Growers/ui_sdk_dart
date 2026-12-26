@@ -1,3 +1,4 @@
+import 'field.dart' show SdkFieldSet;
 import 'separator.dart';
 import 'primitive.dart' show PrimitiveScopeLookup, enclosingParts;
 
@@ -78,7 +79,12 @@ class _ToolbarState extends State<SdkToolbar> {
     request = c.focusRequest;
     syncItems();
     c.addListener(refresh);
+    release = c.bindFormDisabled(
+      () => mounted && SdkFieldSet.disabledOf(context),
+    );
   }
+
+  late VoidCallback release;
 
   void syncItems() {
     final ids = <String>{}, inputs = <String>{};
@@ -155,6 +161,7 @@ class _ToolbarState extends State<SdkToolbar> {
     super.didUpdateWidget(old);
     if (old.controller != c || (old.child == null) != (widget.child == null)) {
       old.controller.removeListener(refresh);
+      release();
       composition?.dispose();
       composition = null;
       attach();
@@ -164,6 +171,7 @@ class _ToolbarState extends State<SdkToolbar> {
   @override
   void dispose() {
     c.removeListener(refresh);
+    release();
     composition?.dispose();
     for (final n in nodes.values) {
       n.dispose();

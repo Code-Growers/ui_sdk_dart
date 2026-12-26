@@ -7,6 +7,10 @@ import 'observation.dart';
 typedef AgentAllow =
     FutureOr<bool> Function(AgentComponent control, AgentStep step);
 
+/// Gets the error your code threw during an agent's tool call, whose text the
+/// agent doesn't hear. It runs in release builds too, for your logs.
+typedef AgentToolError = void Function(Object error, StackTrace stack);
+
 /// Hints describing a tool's safety and content properties, matching MCP and
 /// WebMCP annotations.
 class AgentToolAnnotations {
@@ -155,17 +159,22 @@ const List<AgentTool> agentTools = [
 /// [ObservationRegistry]. Use it directly with LLM function-calling SDKs,
 /// Flutter VM Service extensions, MCP servers, or Jaspr WebMCP.
 class AgentToolDispatcher {
-  const AgentToolDispatcher(this.registry, {this.allow});
+  const AgentToolDispatcher(this.registry, {this.allow, this.onError});
 
   final ObservationRegistry registry;
   final AgentAllow? allow;
+
+  /// Gets what a call threw, also in release builds.
+  final AgentToolError? onError;
 
   /// The JSON Schema tool definitions supported by [call].
   List<AgentTool> get tools => agentTools;
 
   /// Executes `snapshot`, `query`, or `act` with JSON-shaped [input] and
   /// returns a JSON-encodable result. Any thrown error is caught and returned
-  /// in the same error shape upstream's `registerTools` produces.
+  /// in the same error shape upstream's `registerTools` produces. Its text can
+  /// hold private data, so the agent hears only that it failed. [onError] gets
+  /// the error, and debug builds print it.
   Future<Object?> call(
     String name, [
     Map<String, Object?> input = const {},
@@ -184,8 +193,21 @@ class AgentToolDispatcher {
         default:
           return {'error': 'Unknown tool "$name".'};
       }
-    } catch (error) {
-      final message = error.toString();
+    } catch (error, stack) {
+      assert(() {
+        // ignore: avoid_print
+        print('ui-sdk: the agent tool "$name" failed: $error\n$stack');
+        return true;
+      }());
+      try {
+        onError?.call(error, stack);
+      } catch (error, stack) {
+        // The agent doesn't hear of this one either.
+        Zone.current.handleUncaughtError(error, stack);
+      }
+      final message =
+          'The app failed while it ran $name. Read the page again before you '
+          'go on.';
       return name == 'act'
           ? {
               'ok': false,
@@ -224,6 +246,13 @@ class AgentToolDispatcher {
         };
       }
       return result.components.map(agentComponentToJson).toList();
+    }
+    if (from != null && (from < 0 || within == null || within.trim().isEmpty)) {
+      return {
+        'error':
+            'from skips items of the list that within names, so it needs '
+            'within and a count from 0.',
+      };
     }
     return registry
         .query(text: text, component: kind, within: within, from: from)
@@ -280,13 +309,17 @@ class AgentToolDispatcher {
 /// One registration of [agentTools] with an outside agent, like over WebMCP or
 /// the Dart VM Service. [end] cancels its queued and running calls.
 class AgentToolRegistration {
-  AgentToolRegistration(this.registry, {this.allow});
+  AgentToolRegistration(this.registry, {this.allow, this.onError});
 
   final ObservationRegistry registry;
   final AgentAllow? allow;
+
+  /// Gets what a call threw, also in release builds.
+  final AgentToolError? onError;
   late final _dispatcher = AgentToolDispatcher(
     registry,
     allow: allow == null ? null : _allow,
+    onError: onError,
   );
   final _calls = <Completer<void>>{};
   bool _ended = false;

@@ -108,13 +108,16 @@ class _Group extends State<SdkToggleGroup> {
 
   @override
   Widget build(BuildContext context) {
+    final toolbar = joinedToolbar(context);
+    final groupDisabled = toolbar != null && toolbarGroupDisabled(context);
     c.bindObservation(
       observation,
       SdkObservationScope.of(context, placement: observation),
       label: widget.label,
-      inheritedDisabled: () => fieldsetDisabled,
+      inheritedDisabled: () =>
+          fieldsetDisabled ||
+          toolbar != null && (toolbar.disabled || groupDisabled),
     );
-    final toolbar = joinedToolbar(context);
     if (!identical(toolbar, this.toolbar)) {
       leaveToolbar(joined);
       this.toolbar = toolbar;
@@ -130,8 +133,7 @@ class _Group extends State<SdkToggleGroup> {
           fieldsetDisabled ||
           c.disabled ||
           item.disabled ||
-          toolbar != null &&
-              (toolbar.disabled || toolbarGroupDisabled(context));
+          toolbar != null && (toolbar.disabled || groupDisabled);
       if (toolbar == null) {
         return GroupedToggleControl(
           node: node,

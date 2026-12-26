@@ -473,8 +473,11 @@ class CheckboxGroupApi {
     )) {
       return null;
     }
-    // Disabled checkboxes and those hidden from agents keep their state.
-    final blocked = _blockedItems();
+    // Disabled checkboxes and those hidden from agents keep their state. The
+    // app and a person can still undo a change to one that is only hidden.
+    final blocked = currentChangeSource == ChangeSource.agent
+        ? _blockedItems()
+        : {...?renderedDisabled?.call()};
     for (final key in {...keys, ...value}) {
       if ((_locked(key) || blocked.contains(key)) &&
           keys.contains(key) != isChecked(key)) {

@@ -8,6 +8,9 @@ final _scheme = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.\-]*):');
 /// `https`, `mailto`, `sms` or an app's own scheme. The links of every
 /// component go through this, so a refused one goes nowhere. Use it too where
 /// your own code renders a link someone else supplied.
+///
+/// In Flutter, a component's `onNavigate` still gets the address as you gave
+/// it, also one that this refuses. Check it there before you open it.
 String? safeHref(String? href) {
   if (href == null) return null;
   // Browsers drop these characters before they read the scheme.

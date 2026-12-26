@@ -179,7 +179,9 @@ class ColorPickerApi {
   bool get _locked => !_context.mounted || disabled || _controller.readOnly;
 
   bool setValue(String css) {
-    if (_locked) return false;
+    if (!_context.mounted || _controller.disabled || _controller.readOnly) {
+      return false;
+    }
     final parsed = PickerColor.parse(css, fallbackHue: _controller.color.hue);
     if (parsed == null) return false;
     final expected = _controller.serialize(parsed);

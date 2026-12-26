@@ -294,11 +294,14 @@ class TreeApi {
     if (_controller.active case final active?) _focus?.call(active);
   }
 
+  bool _isDisabled(String value) =>
+      _context.formDisabled || _controller.isDisabled(value);
+
   TreeItemState _item(String value) {
     final c = _controller;
     final node = c.item(value);
     final place = _place(value);
-    final disabled = c.isDisabled(value);
+    final disabled = _isDisabled(value);
     final id = itemId(value);
     return (
       id: id,
@@ -317,7 +320,7 @@ class TreeApi {
       busy: c.loading(value) || c.pending(value),
       tabbable: c.active == value && (!disabled || c.focusableWhenDisabled),
       press: ({shift = false, modifier = false, input = const ActionInput()}) {
-        if (!_context.mounted) return;
+        if (!_context.mounted || _context.formDisabled) return;
         c.press(
           value,
           shift: shift,
@@ -380,7 +383,10 @@ final treePrimitive =
           options.controller?.selected ?? options.value ?? options.defaultValue,
       api: TreeApi._,
       observedKey: 'value',
-      restore: (api, value) => api.setValue(value),
+      // A disabled item keeps its selection for an agent.
+      restore: (api, value) => currentChangeSource == ChangeSource.agent
+          ? api._agentActions()['setValue']?.call([value]) == true
+          : api.setValue(value),
       agentActions: (_, api) => api._agentActions(),
       agentItems: (_, api) => api.controller.observationItems(),
       agentStepItems: (api, step) => api.controller.observationChanges(step),
@@ -408,10 +414,7 @@ final treePrimitive =
                     ? api.controller.isExpanded(value)
                     : null,
                 press: ({recursive = false}) {
-                  if (!api._context.mounted ||
-                      api.controller.isDisabled(value)) {
-                    return;
-                  }
+                  if (!api._context.mounted || api._isDisabled(value)) return;
                   api.controller.focus(value);
                   api.controller.toggleBranch(value, recursive: recursive);
                   api._focus?.call(value);
@@ -425,12 +428,9 @@ final treePrimitive =
             >(
               (value) => (
                 state: api.controller.checkState(value),
-                disabled: api.controller.isDisabled(value),
+                disabled: api._isDisabled(value),
                 press: () {
-                  if (!api._context.mounted ||
-                      api.controller.isDisabled(value)) {
-                    return;
-                  }
+                  if (!api._context.mounted || api._isDisabled(value)) return;
                   api.controller.focus(value);
                   api.controller.toggleCheck(value);
                   api._focus?.call(value);

@@ -20,12 +20,18 @@ bool _extensionsRegistered = false;
 ///
 /// Returns a disposer that disconnects this registration and cancels its queued
 /// and running calls, as another registration that takes its place does. For
-/// in-app LLM function calling, use [AgentToolDispatcher] directly.
+/// in-app LLM function calling, use [AgentToolDispatcher] directly. [onError]
+/// gets what your code throws during a call.
 void Function() registerFlutterAgentTools(
   ObservationRegistry registry, {
   AgentAllow? allow,
+  AgentToolError? onError,
 }) {
-  final registration = AgentToolRegistration(registry, allow: allow);
+  final registration = AgentToolRegistration(
+    registry,
+    allow: allow,
+    onError: onError,
+  );
   _active?.end();
   _active = registration;
   if (!_extensionsRegistered) {

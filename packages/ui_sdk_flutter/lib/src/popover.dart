@@ -388,10 +388,19 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     }
   }
 
+  // The parts of a typed popup are its triggers, not this widget.
+  void attachTrigger() => detachTrigger = widget.authored
+      ? () {}
+      : c.registerTrigger(
+          anchorKey,
+          enabled: () =>
+              mounted && !widget.disabled && !SdkFieldSet.disabledOf(context),
+        );
+
   @override
   void initState() {
     super.initState();
-    detachTrigger = c.registerTrigger(anchorKey);
+    attachTrigger();
     if (c case final TooltipController<P> tip) tip.joinGroup();
     c.addListener(update);
     bindShortcut();
@@ -410,7 +419,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     if (old.controller != c) {
       returnPath.close();
       detachTrigger();
-      detachTrigger = c.registerTrigger(anchorKey);
+      attachTrigger();
       stopBridge();
       PopupTabFlow.bind(old.controller, content, open: false);
       old.controller.removeListener(update);
@@ -917,6 +926,11 @@ class SdkPopoverTrigger<P, R> extends StatefulWidget {
 class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
   final anchor = _ExternalAnchor();
   late void Function() detachTrigger;
+  void attachTrigger() => detachTrigger = widget.controller.registerTrigger(
+    anchor.key,
+    enabled: () =>
+        mounted && !widget.disabled && !SdkFieldSet.disabledOf(context),
+  );
   void refresh() => setState(() {});
   void press() {
     if (widget.disabled) return;
@@ -928,7 +942,7 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
   @override
   void initState() {
     super.initState();
-    detachTrigger = widget.controller.registerTrigger(anchor.key);
+    attachTrigger();
     widget.controller.addListener(refresh);
   }
 
@@ -937,7 +951,7 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
       detachTrigger();
-      detachTrigger = widget.controller.registerTrigger(anchor.key);
+      attachTrigger();
       old.controller.removeListener(refresh);
       widget.controller.addListener(refresh);
     }

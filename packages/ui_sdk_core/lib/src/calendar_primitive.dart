@@ -324,7 +324,7 @@ class CalendarApi {
   CalendarController get controller => _controller;
 
   List<DateTime> get value => controller.value;
-  bool get disabled => controller.disabled;
+  bool get disabled => controller.disabled || _context.formDisabled;
 
   /// The renderer moves focus to the day button for this date. Calls arrive
   /// before the calendar rebuilds, so the renderer waits for the next frame.
@@ -365,10 +365,10 @@ class CalendarApi {
     () => controller,
     () => _context.mounted,
     _restoreFocus,
+    formDisabled: () => _context.formDisabled,
   );
 
-  Map<String, AgentMethod> _actions() =>
-      controller.disabled || controller.readOnly
+  Map<String, AgentMethod> _actions() => disabled || controller.readOnly
       ? const {}
       : controller.agentActions(controller.setValue);
 }
@@ -514,7 +514,7 @@ final calendarPrimitive =
           (_) => (
             mode: api.controller.mode,
             value: api.controller.value,
-            disabled: api.controller.disabled,
+            disabled: api.disabled,
             readOnly: api.controller.readOnly,
             focused: api.controller.focused,
             anchor: api.controller.anchor,

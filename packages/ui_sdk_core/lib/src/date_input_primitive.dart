@@ -195,7 +195,7 @@ class DateInputApi {
   }
 
   bool setValue(String? value) =>
-      _context.mounted && !disabled && _controller.setValue(value);
+      _context.mounted && !_controller.disabled && _controller.setValue(value);
 
   /// Restores the default value when the owning form resets.
   void reset() {

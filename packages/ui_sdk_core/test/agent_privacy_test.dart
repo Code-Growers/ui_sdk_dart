@@ -619,5 +619,86 @@ void main() {
       expect(result.status, AgentStatus.confirmationRequired);
       expect(read(), 'two');
     });
+
+    test("$kind let the app undo a person's change to such an item", () async {
+      const items = ['one', 'two'];
+      final (:read, :set, :dispose) = switch (kind) {
+        'tabs' => () {
+          final view = tabsPrimitive.create(
+            const SdkTabsOptions.declarative(defaultValue: 'one'),
+            observer: registry,
+            label: 'Choice',
+          );
+          for (final value in items) {
+            view.mountPart('tab').update(const {}, {'value': value}, const {});
+          }
+          view.api.bindItemPrivacy((value) => value == 'two');
+          return (
+            read: () => view.api.value,
+            set: view.api.setValue,
+            dispose: view.dispose,
+          );
+        }(),
+        _ => () {
+          final view = radioGroupPrimitive.create(
+            const SdkRadioGroupOptions.declarative(defaultValue: 'one'),
+            observer: registry,
+            label: 'Choice',
+          );
+          for (final value in items) {
+            view.mountPart('root').update(const {}, {'value': value}, const {});
+          }
+          view.api.bindItemPrivacy((value) => value == 'two');
+          return (
+            read: () => view.api.value,
+            set: view.api.setValue,
+            dispose: view.dispose,
+          );
+        }(),
+      };
+      addTearDown(dispose);
+      await Future<void>.delayed(Duration.zero);
+      expect(set('two'), isTrue);
+      final history = SdkHistory(registry);
+      addTearDown(history.dispose);
+      expect(withChangeSource(ChangeSource.mouse, () => set('one')), isTrue);
+      expect(
+        withChangeSource(ChangeSource.agent, () => history.seek(0)),
+        isFalse,
+      );
+      expect(read(), 'one');
+      expect(history.seek(0), isTrue);
+      expect(read(), 'two');
+    });
   }
+
+  test("a checkbox group lets the app undo a hidden item's change", () async {
+    final view = checkboxGroupPrimitive.create(
+      const SdkCheckboxGroupOptions.declarative(),
+      observer: registry,
+      label: 'Choice',
+    );
+    addTearDown(view.dispose);
+    for (final value in ['one', 'two']) {
+      final box = checkboxPrimitive.create(
+        SdkCheckboxOptions.declarative(group: view.api, value: value),
+        offLimits: value == 'two',
+      );
+      addTearDown(box.dispose);
+    }
+    await Future<void>.delayed(Duration.zero);
+    final history = SdkHistory(registry);
+    addTearDown(history.dispose);
+    expect(
+      withChangeSource(ChangeSource.mouse, () => view.api.setValue(['two'])),
+      isTrue,
+    );
+    expect(
+      withChangeSource(ChangeSource.agent, () => history.seek(0)),
+      isFalse,
+    );
+    expect(view.api.value, ['two']);
+    expect(history.seek(0), isTrue);
+    expect(view.api.value, isEmpty);
+  });
 }

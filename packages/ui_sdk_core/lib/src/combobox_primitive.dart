@@ -567,7 +567,9 @@ class ComboboxApi
   String get label => options.label;
 
   bool setValue(List<String> values) =>
-      _context.mounted && !disabled && _controller.applyValue(values);
+      _context.mounted &&
+      !_controller.disabled &&
+      _controller.applyValue(values);
 
   /// Restores the default selection when the owning form resets.
   void reset() {

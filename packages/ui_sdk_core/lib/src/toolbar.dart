@@ -188,12 +188,35 @@ class ToolbarController with ControllerNotifications {
 
   Set<ControllerNotifications> _sources = {};
 
+  final _mounts = <Object, bool Function()>{};
+
+  /// A mounted toolbar tells whether it's disabled from outside this
+  /// controller, like by a fieldset around it, until it calls what this returns.
+  void Function() bindFormDisabled(bool Function() read) {
+    final mount = Object();
+    _mounts[mount] = read;
+    return () => _mounts.remove(mount);
+  }
+
   static final _holders = Expando<Set<ToolbarController>>('toolbars');
 
-  /// Whether a disabled toolbar holds [source], like a toggle group whose
-  /// toggles it lays out, which disables it too.
-  static bool disables(ControllerNotifications source) =>
-      _holders[source]?.any((toolbar) => toolbar.disabled) ?? false;
+  /// Whether [source], like a toggle group whose toggles a toolbar lays out,
+  /// can't be used there: each part that holds it is disabled, on its own, by
+  /// its group or with the whole toolbar. Only mounted toolbars count. While
+  /// none is, one that is disabled is enough.
+  static bool disables(ControllerNotifications source) {
+    final holders = _holders[source];
+    if (holders == null) return false;
+    bool locks(ToolbarController toolbar) =>
+        toolbar.disabled ||
+        toolbar._mounts.isNotEmpty &&
+            toolbar._mounts.values.every((read) => read()) ||
+        toolbar._items.values
+            .where((item) => item.changes == source)
+            .every((item) => toolbar.isDisabled(item.value));
+    final mounted = holders.where((toolbar) => toolbar._mounts.isNotEmpty);
+    return mounted.isEmpty ? holders.any(locks) : mounted.every(locks);
+  }
 
   @override
   void addListener(void Function() listener) {

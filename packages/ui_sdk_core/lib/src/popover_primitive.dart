@@ -2,6 +2,7 @@ import 'controller.dart';
 import 'dialog.dart';
 import 'hover_popup.dart';
 import 'popover.dart';
+import 'popup_triggers.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';
 
@@ -270,6 +271,27 @@ class PopoverApi {
     if (_context.mounted) _resolve = resolve;
   }
 
+  late final _triggers = PopupTriggers(_context);
+
+  /// Whether a rendered trigger can be used now, or null while none is
+  /// rendered. The renderer asks `enabled` with the props of a trigger part.
+  void bindRenderedTriggers(
+    bool? Function(bool Function(Map<String, Object?> props) enabled) usable,
+  ) {
+    if (_context.mounted) _triggers.rendered = usable;
+  }
+
+  String? get _unavailable {
+    if (isOpen) return null;
+    // Triggers outside the primitive register with the controller.
+    if (controller.mountedTriggers.isNotEmpty) {
+      return controller.triggersDisabled && !_triggers.usable
+          ? 'its trigger is disabled'
+          : null;
+    }
+    return _triggers.unavailable;
+  }
+
   Object _token(String id) => _resolve?.call(id) ?? id;
 
   SdkPopoverOptions get options => _context.options;
@@ -290,6 +312,7 @@ class PopoverApi {
 
   PopoverTriggerState _trigger(PopoverTriggerProps props) {
     final disabled = props.disabled || _disabled;
+    _triggers.saw(props.id, disabled: disabled);
     final active = controller.activeTrigger, token = _token(props.id);
     // A trigger disabled while its hover or focus delay runs drops the opening.
     if (disabled && !isOpen && active == token) controller.cancelHover();
@@ -402,7 +425,9 @@ PrimitiveDefinition<SdkPopoverOptions, bool, PopoverApi, PopoverParts> _popup(
             return !api.isOpen;
           },
         },
+  agentUnavailable: (api) => api._unavailable,
   bindings: (api) => {
+    'trigger': api._triggers.bind,
     'title': (_) => api._count((delta) => api._titles += delta),
     'description': (_) => api._count((delta) => api._descriptions += delta),
   },

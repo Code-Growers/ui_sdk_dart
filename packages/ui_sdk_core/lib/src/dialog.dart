@@ -108,6 +108,8 @@ class DialogController<P, R> with ControllerNotifications {
       action: 'setOpen',
       read: () => isOpen,
       locked: disabled,
+      unavailable: () =>
+          !isOpen && triggersDisabled ? 'its trigger is disabled' : null,
       write: (next) {
         if (!next) return close();
         return openFromTrigger?.call() ?? (open(payload: payload) != null);
@@ -516,12 +518,20 @@ class DialogController<P, R> with ControllerNotifications {
     );
   }
 
-  final _triggers = <Object>{};
-  Iterable<Object> get mountedTriggers => _triggers.toList(growable: false);
+  final _triggers = <Object, bool Function()?>{};
+  Iterable<Object> get mountedTriggers =>
+      _triggers.keys.toList(growable: false);
+
+  /// Whether every mounted trigger is disabled. One that doesn't say counts as
+  /// enabled.
+  bool get triggersDisabled =>
+      _triggers.isNotEmpty &&
+      _triggers.values.every((enabled) => enabled != null && !enabled());
 
   /// Allows detached triggers to share the same dialog across renderer roots.
-  void Function() registerTrigger(Object trigger) {
-    _triggers.add(trigger);
+  /// [enabled] tells whether a person can use the trigger now.
+  void Function() registerTrigger(Object trigger, {bool Function()? enabled}) {
+    _triggers[trigger] = enabled;
     return () {
       _triggers.remove(trigger);
       if (identical(_trigger, trigger)) _trigger = null;

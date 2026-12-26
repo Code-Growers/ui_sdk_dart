@@ -1,5 +1,6 @@
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+import 'fieldset_state.dart';
 import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
 
@@ -33,7 +34,8 @@ class SdkImageCropper extends StatefulComponent {
   State<SdkImageCropper> createState() => _Cropper();
 }
 
-class _Cropper extends State<SdkImageCropper> {
+class _Cropper extends State<SdkImageCropper>
+    with FieldsetState<SdkImageCropper> {
   ImageCropperController get c => component.controller;
   final observation = ValueObservationBinding<Object?>();
   final wheel = CropWheelGesture();
@@ -46,6 +48,15 @@ class _Cropper extends State<SdkImageCropper> {
       cancelPointer();
     }
   }).toJS;
+  final root = GlobalNodeKey<web.HTMLElement>();
+  @override
+  web.HTMLElement? get fieldsetControl => root.currentNode;
+  bool get disabled => c.disabled || fieldsetDisabled;
+  @override
+  void onFieldsetDisabledChanged(bool disabled) {
+    if (disabled && pointer != null) cancelPointer();
+  }
+
   void cancelPointer() {
     pointer = null;
     fingers.clear();
@@ -134,7 +145,7 @@ class _Cropper extends State<SdkImageCropper> {
   Map<String, void Function(web.Event)> gestures(CropHandle h) => {
     'pointerdown': (event) {
       final e = event as web.PointerEvent;
-      if (c.disabled || e.button != 0) return;
+      if (disabled || e.button != 0) return;
       if (pointer != null) {
         if (!c.frame ||
             fingers.length != 1 ||
@@ -221,7 +232,8 @@ class _Cropper extends State<SdkImageCropper> {
       // A keydown with no key, like the one autofill sends, isn't a key.
       if (!isKeyEvent(event)) return;
       final e = event as web.KeyboardEvent;
-      if (!e.ctrlKey &&
+      if (!disabled &&
+          !e.ctrlKey &&
           !e.metaKey &&
           !e.altKey &&
           c.key(
@@ -250,13 +262,13 @@ class _Cropper extends State<SdkImageCropper> {
         b = c.imageBox,
         turned = v.rotation % 180 != 0;
     // With nothing to drag, a touch scrolls the page.
-    final touch = c.disabled || c.crop == null ? '' : ';touch-action:none';
+    final touch = disabled || c.crop == null ? '' : ';touch-action:none';
     String box(double x, double y, double width, double height) =>
         'position:absolute;left:${x * 100}%;top:${y * 100}%;width:${width * 100}%;height:${height * 100}%';
     Map<String, String> sliderAttrs(CropHandle h) {
       final (min, now, max) = c.handleRange(h);
       return {
-        'tabindex': c.disabled ? '-1' : '0',
+        'tabindex': disabled ? '-1' : '0',
         'role': 'slider',
         'aria-label': h.label,
         'aria-roledescription': h == CropHandle.move
@@ -268,11 +280,12 @@ class _Cropper extends State<SdkImageCropper> {
         'aria-valuetext': c.valueText(h),
         if (h.vertical || h.horizontal)
           'aria-orientation': h.vertical ? 'vertical' : 'horizontal',
-        if (c.disabled) 'aria-disabled': 'true',
+        if (disabled) 'aria-disabled': 'true',
       };
     }
 
     return div(
+      key: root,
       id: w.id,
       attributes: {
         'role': 'group',
@@ -289,7 +302,7 @@ class _Cropper extends State<SdkImageCropper> {
           events: {
             'wheel': (event) {
               final e = event as web.WheelEvent;
-              if (!c.frame || c.crop == null || c.disabled) return;
+              if (!c.frame || c.crop == null || disabled) return;
               final bounds = frameBounds;
               final unit = switch (e.deltaMode) {
                 1 => 16,

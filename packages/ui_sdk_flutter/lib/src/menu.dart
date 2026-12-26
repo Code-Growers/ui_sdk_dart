@@ -172,6 +172,22 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     );
   }
 
+  MenuAgentTrigger? agentTrigger() {
+    if (!mounted || widget.disabled || !trigger.canRequestFocus) return null;
+    contextPoint = null;
+    return (key: this, payload: widget.payload);
+  }
+
+  // A typed primitive that hosts the menu reads its trigger from the
+  // controller.
+  void Function()? unregisterTrigger;
+  void bindTrigger() {
+    unregisterTrigger?.call();
+    unregisterTrigger = widget.observe
+        ? null
+        : c.registerAgentTrigger(agentTrigger);
+  }
+
   bool shortcutsAvailable() {
     final panel = popupFocus.context;
     if (c.open && panel != null && shortcutLayerActive(panel)) return true;
@@ -357,6 +373,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     detachView = c.attachView();
     pointer = MenuPointer(c);
     bindTriggerKey();
+    bindTrigger();
     unregisterItems = c.registerShortcuts(shortcuts);
     unregisterKeyboard = registerTriggerShortcut(
       (event) =>
@@ -375,6 +392,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     if (old.controller != c || old.triggerShortcut != widget.triggerShortcut) {
       bindTriggerKey();
     }
+    if (old.controller != c || old.observe != widget.observe) bindTrigger();
     if (old.controller != c) {
       detachView();
       detachView = c.attachView();
@@ -403,6 +421,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     unregisterKeyboard();
     unregisterItems();
     unregisterTriggerKey?.call();
+    unregisterTrigger?.call();
     observation.dispose();
     c.cancelHover();
     c.removeListener(update);
@@ -773,13 +792,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
               : null,
         );
       },
-      primaryTrigger: () {
-        if (!mounted || widget.disabled || !trigger.canRequestFocus) {
-          return null;
-        }
-        contextPoint = null;
-        return (key: this, payload: widget.payload);
-      },
+      primaryTrigger: agentTrigger,
     );
     return PopupBackScope(
       open: c.open,

@@ -84,7 +84,7 @@ void main() {
     },
   );
 
-  testWidgets('a marked text field that a modal covers while a person decides '
+  testWidgets('a text field that a modal covers while a person decides '
       'keeps its text', (tester) async {
     final registry = ObservationRegistry();
     final marked = InputController(), plain = InputController();
@@ -191,9 +191,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(marked.value, '');
 
-    expect(await set('Plain', opening(openDialog)), AgentStatus.completed);
+    expect(await set('Plain', opening(openDialog)), AgentStatus.covered);
     dialog.close();
     await tester.pumpAndSettle();
+    expect(plain.value, '');
+    expect(await set('Plain', () async => true), AgentStatus.completed);
+    expect(plain.value, 'new');
 
     // The dialog that asks doesn't count once a person answered.
     expect(

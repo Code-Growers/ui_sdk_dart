@@ -16,7 +16,8 @@ import 'shortcuts.dart' show appleShortcuts, shortcutPress;
 import 'resizable.dart' show browserResizableStorage;
 import 'textarea_size.dart' show MeasuredTextarea;
 import 'text_input.dart' show readBackDefault;
-import 'fieldset_state.dart' show ancestorFieldsets, disabledByFieldset;
+import 'fieldset_state.dart'
+    show ancestorFieldsets, disabledByFieldset, lockedByFieldset;
 import 'dom_tree.dart'
     show
         DomObservationPosition,
@@ -97,20 +98,15 @@ bool _inertOnPage(web.HTMLElement node) {
   return inert;
 }
 
-/// Stops an approved step on a marked text input that a modal dialog covers
-/// meanwhile. One without a mark takes text behind a dialog as before.
-/// [confirm] is the input's own mark, beside those around it.
-void stopMarkedBehindModal(
+/// Stops an agent's step on a text input that a modal dialog covers, also
+/// while a person decides on it.
+void stopBehindModal(
   ObservationPlacement placement,
-  web.Element? Function() input, {
-  String? Function()? confirm,
-}) {
+  web.Element? Function() input,
+) {
   final inert = placement.surroundingInert;
   placement.surroundingInert = () {
     if (inert?.call() == true) return true;
-    if ((confirm?.call() ?? placement.surroundingConfirm?.call()) == null) {
-      return false;
-    }
     final node = input();
     return node != null && DialogLayer.covers(node);
   };
@@ -214,6 +210,10 @@ class SdkObservationScope extends InheritedComponent {
       };
       placement.surroundingOffLimits = () =>
           host?.observationOffLimits == true || observationOffLimits(marked());
+      placement.surroundingDisabled = () {
+        final node = marked();
+        return node != null && lockedByFieldset(node);
+      };
       placement.surroundingConfirm = () =>
           attributes['data-agent-confirm'] ?? agentConfirm(root());
       placement.surroundingHidden = () {
@@ -421,6 +421,9 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       } else if (instance.api case AutocompleteApi api) {
         _bindSuggestionMarks(() => api.controller, api.optionId);
       } else if (instance.api case MenuApi api) {
+        api.bindRenderedTriggers(
+          (enabled) => _triggersUsable(['trigger', 'context-trigger'], enabled),
+        );
         _bindUnseenMarks(
           ['item', 'checkbox-item', 'radio-item'],
           id: api.itemId,
@@ -504,6 +507,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         };
         _bindRenderedRoot();
       }
+      // A disabled fieldset reaches the others too.
+      if (syncRenderedRoot == null) _bindSurroundingFieldset();
     }
     if (context.binding.isClient) {
       instance.context.addListener(refresh);
@@ -552,11 +557,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     if (kIsWeb && instance.api is TextInputApi) {
       final owner = instance.context;
       final slot = (instance.api as TextInputApi).password ? 'control' : 'root';
-      stopMarkedBehindModal(
-        instance,
-        () => elements(owner, slot).firstOrNull?.el,
-        confirm: () => component.confirm,
-      );
+      stopBehindModal(instance, () => elements(owner, slot).firstOrNull?.el);
     }
     return registry;
   }

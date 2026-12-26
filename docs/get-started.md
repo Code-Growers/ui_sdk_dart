@@ -46,7 +46,7 @@ Add UI SDK Dart to this Flutter app so agents can discover and operate its contr
 
 ## Install from pub.dev
 
-Jaspr is the primary renderer. Flutter uses the same Dart controllers and agent API. The current preview is `0.1.0-dev.20` for Jaspr, `0.1.0-dev.17` for Flutter and `0.1.0-dev.19` for the core.
+Jaspr is the primary renderer. Flutter uses the same Dart controllers and agent API. The current preview is `0.1.0-dev.21` for Jaspr, `0.1.0-dev.18` for Flutter and `0.1.0-dev.20` for the core.
 
 Use the command for your renderer.
 

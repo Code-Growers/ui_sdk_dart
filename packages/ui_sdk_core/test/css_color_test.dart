@@ -105,4 +105,12 @@ void main() {
     expect(spaced.coords, [1, 0, 0]);
     expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
   });
+
+  test('a missing lightness counts as 0', () {
+    for (final text in ['oklch(none 0.4 20)', 'oklab(none 0.4 0.4)']) {
+      final color = SdkColor.parse(text)!.toGamut();
+      expect(color.convert(SdkColorSpace.srgb).coords, [0, 0, 0]);
+      expect(PickerColor.parse(text)?.hex, '#000000');
+    }
+  });
 }

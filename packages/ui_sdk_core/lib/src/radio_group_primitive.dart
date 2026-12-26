@@ -258,6 +258,11 @@ class RadioGroupApi {
 
   bool _isPrivate(String value) => _hiddenItem?.call(value) == true;
 
+  /// Whether an agent undoes a change to a radio it may not see. The app and a
+  /// person can.
+  bool _hiddenFromCaller(String value) =>
+      currentChangeSource == ChangeSource.agent && _isPrivate(value);
+
   /// What the selected item needs approved as a [step] replaces it, when
   /// [_choices] leaves it out.
   Iterable<String?> _stepConfirms(AgentStep step) sync* {
@@ -516,7 +521,8 @@ final radioGroupPrimitive =
       restore: (api, value) =>
           !api.disabled &&
           !api.readOnly &&
-          (value == null || !api._isPrivate(value) && api.isEnabled(value)) &&
+          (value == null ||
+              !api._hiddenFromCaller(value) && api.isEnabled(value)) &&
           api.controller.restore(value),
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),
@@ -622,7 +628,8 @@ final segmentedControlPrimitive =
       restore: (api, value) =>
           !api.disabled &&
           !api.readOnly &&
-          (value == null || !api._isPrivate(value) && api.isEnabled(value)) &&
+          (value == null ||
+              !api._hiddenFromCaller(value) && api.isEnabled(value)) &&
           api.controller.restore(value),
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),

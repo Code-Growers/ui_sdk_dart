@@ -1,5 +1,6 @@
 import 'package:jaspr/jaspr.dart' show kIsWeb;
-import 'package:ui_sdk_core/ui_sdk_core.dart' show sensitiveAutofill;
+import 'package:ui_sdk_core/ui_sdk_core.dart'
+    show ObservationRegistry, sensitiveAutofill;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -359,6 +360,19 @@ bool _holdsPassword(web.Element node) {
 /// on the page.
 final privateElements = <Iterable<web.Element> Function()>{};
 
+Object? _readIn;
+Set<web.Element> _privateRead = const {};
+
+/// Reads [privateElements] once for all rows of a pass over the page.
+Set<web.Element> _readPrivateElements() {
+  final pass = ObservationRegistry.pass;
+  if (pass == null || !identical(pass, _readIn)) {
+    _privateRead = {for (final read in privateElements) ...read()};
+    _readIn = pass;
+  }
+  return _privateRead;
+}
+
 bool observationItemDisabled(web.HTMLElement? group, String id) {
   if (group == null) return kIsWeb;
   final node = elementInTree(group, id);
@@ -447,7 +461,7 @@ String? popupObservationRow(
       own.add(labels.item(i) as web.Element);
     }
   }
-  final unmarked = {for (final read in privateElements) ...read()};
+  final unmarked = _readPrivateElements();
   final words = <String>[];
   void visit(web.Node node) {
     if (node.nodeType == 3) {

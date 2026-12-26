@@ -216,6 +216,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
         'trigger',
       ).where((part) => part.key == id).firstOrNull?.el,
     );
+    api.bindRenderedTriggers(
+      (enabled) => _triggersUsable(['trigger'], enabled),
+    );
     // The dialog recognizes its own triggers when focus or a press leaves it.
     void mark() {
       if (!owner.mounted) return;
@@ -234,6 +237,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
   void _bindPopover(PopoverApi api) {
     final owner = instance.context;
+    api.bindRenderedTriggers(
+      (enabled) => _triggersUsable(['trigger'], enabled),
+    );
     // The popup recognizes its own triggers when focus or a press leaves it.
     void mark() {
       if (!owner.mounted) return;
@@ -359,8 +365,6 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     });
   }
 
-  /// Adds the `data-agent-confirm` on each rendered item to the items an agent
-  /// reads. One without its own part is found by its element [id].
   /// Leaves out the items whose element is marked, by the values [find] reads.
   void _bindItemPrivacy(
     void Function(
@@ -382,6 +386,8 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     },
   );
 
+  /// Adds the `data-agent-confirm` on each rendered item to the items an agent
+  /// reads. One without its own part is found by its element [id].
   void _bindItemMarks(String slot, [String Function(String value)? id]) {
     instance.renderedItemMarks = () {
       final region = instance.surroundingConfirm?.call();
@@ -1949,6 +1955,52 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       },
     );
     api.bindFocusHandler(focus, focusFirst: focusFirst, itemOrder: () => order);
+  }
+
+  /// Whether a person can use a rendered trigger now, or null while none is.
+  bool? _triggersUsable(
+    List<String> slots,
+    bool Function(Map<String, Object?> props) enabled,
+  ) {
+    if (!mounted) return null;
+    final triggers = [
+      for (final slot in slots) ...elements(instance.context, slot),
+    ];
+    return triggers.isEmpty
+        ? null
+        : triggers.any(
+            (part) =>
+                enabled(part.props) && !disabledObservationChoice(part.el),
+          );
+  }
+
+  /// Follows the disabled fieldsets around what the primitive renders.
+  void _bindSurroundingFieldset() {
+    final owner = instance.context;
+    late final web.MutationObserver observer;
+    void sync() {
+      if (!owner.mounted || !mounted) return;
+      observer.disconnect();
+      final root = _markedPlace(
+        context as Element,
+        (context as Element).slot.target?.renderObject.node,
+      );
+      for (web.Node? node = root?.parentNode; node != null;) {
+        final options = web.MutationObserverInit(childList: true);
+        if (node.nodeName == 'FIELDSET') {
+          options.attributeFilter = ['disabled'.toJS].toJS;
+        }
+        observer.observe(node, options);
+        node =
+            node.parentNode ??
+            (node.isA<web.ShadowRoot>() ? (node as web.ShadowRoot).host : null);
+      }
+      owner.setFormDisabled(root != null && lockedByFieldset(root));
+    }
+
+    observer = web.MutationObserver(sync.toJS);
+    syncRenderedRoot = sync;
+    owner.onDispose(() => observer.disconnect());
   }
 
   void _bindRenderedRoot({

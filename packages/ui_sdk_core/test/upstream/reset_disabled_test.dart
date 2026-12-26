@@ -145,7 +145,12 @@ void main() {
     control.setValue('c');
     expect(control.state, ['c']);
     control.disable(viaOptions: viaOptions);
-    if (checkRefusal) expect(control.setValue('a'), isFalse);
+    // The app still sets a select and a combobox in a disabled field set.
+    final appSets = !viaOptions && name != 'listbox';
+    if (checkRefusal) {
+      expect(control.setValue('a'), appSets);
+      expect(control.state, [appSets ? 'a' : 'c']);
+    }
     control.reset();
     expect(control.state, ['b']);
   }

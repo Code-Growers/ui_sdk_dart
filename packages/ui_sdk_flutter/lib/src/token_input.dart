@@ -91,6 +91,11 @@ class _Editor extends State<SdkTokenInput> {
   late TokenAnnouncements announcements;
   String announcement = '';
   final focus = FocusNode();
+  late void Function() releaseLocked;
+  // A menu on the same controller doesn't write into a locked editor.
+  void bindLocked() => releaseLocked = c.bindLocked(
+    () => mounted && (disabled || widget.readOnly),
+  );
   final field = GlobalKey<FormFieldState<List<TokenInputSegment>>>();
   bool resetting = false;
   void syncField() {
@@ -174,6 +179,7 @@ class _Editor extends State<SdkTokenInput> {
     super.initState();
     announcements = TokenAnnouncements(c.value);
     sync();
+    bindLocked();
     editor.addListener(edit);
     c.addListener(sync);
   }
@@ -183,6 +189,8 @@ class _Editor extends State<SdkTokenInput> {
     super.didUpdateWidget(old);
     if (old.controller != c) {
       old.controller.removeListener(sync);
+      releaseLocked();
+      bindLocked();
       editor.model = c;
       announcements = TokenAnnouncements(c.value);
       announcement = '';
@@ -194,6 +202,7 @@ class _Editor extends State<SdkTokenInput> {
   @override
   void dispose() {
     observation.dispose();
+    releaseLocked();
     c.removeListener(sync);
     editor.dispose();
     focus.dispose();

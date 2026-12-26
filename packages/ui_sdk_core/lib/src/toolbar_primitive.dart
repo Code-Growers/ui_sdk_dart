@@ -124,8 +124,10 @@ class ToolbarApi {
       if (!_context.setState(controller.active)) _context.notifyListeners();
     }
 
+    late void Function() release;
     void unbind() {
       controller.removeListener(changed);
+      release();
       _layout?.dispose();
       _layout = null;
     }
@@ -145,6 +147,9 @@ class ToolbarApi {
       _controller = options.controller ?? _DeclaredToolbar(this);
       request = controller.focusRequest;
       controller.addListener(changed);
+      release = controller.bindFormDisabled(
+        () => _context.options.disabled || _context.formDisabled,
+      );
       if (_items.isNotEmpty) _scheduleSync();
     }
 

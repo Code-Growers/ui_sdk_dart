@@ -628,6 +628,11 @@ mixin ObservationPlacement {
   /// modal dialog, so it takes nothing from a person or an agent.
   bool Function()? surroundingInert;
 
+  /// Whether a disabled region around the component keeps a person from using
+  /// it, like a disabled field set. It then takes nothing from an agent
+  /// either. A popup goes by its trigger instead.
+  bool Function()? surroundingDisabled;
+
   /// The buttons rendered inside the component, like an open popover's Remove,
   /// a toolbar's or a collapsible's trigger. A press names one by its text.
   Iterable<AgentButton> Function()? renderedButtons;
@@ -800,6 +805,13 @@ class ObservationRegistry {
 
     /// Whether the control refuses what a step names, before anyone is asked.
     bool Function(AgentStep step)? refuses,
+
+    /// Why the control takes nothing from an agent now, like "its trigger is
+    /// disabled", or null while it does. An open popup still takes steps.
+    String? Function()? unavailable,
+
+    /// Whether the control is disabled or read-only now, so [actions] has none.
+    bool Function()? locked,
   }) {
     if (dataPreviewLimit != null && dataPreviewLimit < 0) {
       throw RangeError.value(dataPreviewLimit, 'dataPreviewLimit');
@@ -851,6 +863,8 @@ class ObservationRegistry {
           .._resolveConfirm = resolveConfirm
           .._stepConfirms = stepConfirms
           .._stepItems = stepItems
+          .._unavailable = unavailable
+          .._locked = locked
           .._refuses = refuses;
     if (placement?._held case final held?) control._held = held;
     control.noteHeld();
@@ -868,7 +882,26 @@ class ObservationRegistry {
   /// The components on the page now, in page order. Each one keeps what names
   /// it, and the first time it shows takes back the ref it had before it left
   /// the page, when one with the same name, row and sections did.
-  List<ObservedControl> _scan() {
+  List<ObservedControl> _scan() => _inPass(_scanPage);
+
+  static Object? _pass;
+
+  /// Identifies the pass over the page in progress, or null between passes.
+  /// Nothing on the page changes during one, so a renderer can keep what it
+  /// read for one component for the others.
+  static Object? get pass => _pass;
+
+  static T _inPass<T>(T Function() read) {
+    if (_pass != null) return read();
+    _pass = Object();
+    try {
+      return read();
+    } finally {
+      _pass = null;
+    }
+  }
+
+  List<ObservedControl> _scanPage() {
     final found = <ObservedControl>[];
     for (final control in controls) {
       if (!control.hidden) {
@@ -990,7 +1023,13 @@ class ObservationRegistry {
     String query = '',
     String? component,
     int itemLimit = 20,
-  }) {
+  }) => _inPass(() => _snapshotPage(query, component, itemLimit));
+
+  List<AgentComponent> _snapshotPage(
+    String query,
+    String? component,
+    int itemLimit,
+  ) {
     final found = _find(
       text: query,
       component: component,
@@ -2394,6 +2433,7 @@ class ObservationRegistry {
     if (buttons != null &&
         !actions.contains('press') &&
         !control.hidden &&
+        control._blocked == null &&
         (control._listedButtons?.isNotEmpty == true ||
             methods.containsKey('setOpen') &&
                 !methods.containsKey('setValue'))) {
@@ -2428,6 +2468,49 @@ class ObservationRegistry {
   }
 
   bool get _cancelledNow => _call?.cancelled == true;
+
+  /// Refuses a step on what a person can't use now, and says why.
+  AgentStatus _refuseUnavailable(ObservedControl control, String why) {
+    _stepMessage =
+        "${control.label ?? control.component} (${control.ref}) can't be used "
+        'now: $why.';
+    // A closed menu still lists its entries, so a step on it is refused.
+    return control.component == 'menu'
+        ? AgentStatus.refused
+        : AgentStatus.unavailable;
+  }
+
+  /// Whether an agent's own step could set [key] of [control] to [value] now.
+  bool _takesChange(ObservedControl control, String key, Object? value) =>
+      control._mounted &&
+      control._inert?.call() != true &&
+      control._locked?.call() != true &&
+      control._blocked == null &&
+      // One that never takes a step can still offer its undo.
+      (control._actions == null || control._methods.isNotEmpty) &&
+      (control.component == 'autocomplete' ||
+          _disabledChoice(control, key, value) == null);
+
+  /// The disabled item among [values] that [control] doesn't hold under [key]
+  /// yet, which a person can't choose.
+  AgentItem? _disabledChoice(
+    ObservedControl control,
+    String key,
+    Object? values,
+  ) {
+    final chosen = _chosenOf(values);
+    if (chosen.isEmpty) return null;
+    final held = _chosenOf(
+      (control._read?.call() ?? const {})[key] ??
+          control._readers?.call()[key]?.call(),
+    );
+    final marked = [for (final entry in _markedItems(control)) entry.item];
+    for (final value in chosen) {
+      final item = marked.where((item) => item.value == value).firstOrNull;
+      if (item != null && item.disabled && !held.contains(value)) return item;
+    }
+    return null;
+  }
 
   /// Whether the step that failed named something the page doesn't have.
   bool _guessed = false;
@@ -2621,6 +2704,9 @@ class ObservationRegistry {
     if (covered()) await _settle(_Look(null, null), covered);
     final name = '${control.label ?? control.component} (${control.ref})';
     if (!control._mounted || control.hidden) return AgentStatus.unavailable;
+    if (control._blocked case final why?) {
+      return _refuseUnavailable(control, why);
+    }
     if (covered()) {
       final over = _above();
       _stepMessage =
@@ -2939,6 +3025,9 @@ class ObservationRegistry {
       _stepMessage = covered(name);
       return AgentStatus.covered;
     }
+    if (control._blocked case final why?) {
+      return _refuseUnavailable(control, why);
+    }
     var action = step.action;
     // A value that names a button on a component with only buttons, like a
     // row's menu, is a press.
@@ -2964,7 +3053,8 @@ class ObservationRegistry {
                 'to find the button.';
       _stepMessage =
           '${control.component} ${control.ref} takes no $action now. It takes: '
-          '${actions.isEmpty ? 'nothing' : actions.join(', ')}.$pressable';
+          '${actions.isEmpty ? 'nothing' : actions.join(', ')}.$pressable'
+          "${control._locked?.call() == true ? " It's disabled or read-only." : ''}";
       return AgentStatus.unavailable;
     }
     final (typed, problem) = _typedArguments(control.component, step);
@@ -3245,18 +3335,8 @@ class ObservationRegistry {
           step.arguments.isEmpty) {
         return null;
       }
-      final now = control._read?.call() ?? const <String, Object?>{};
-      final holds = _chosenOf(
-        now[heldKey] ?? control._readers?.call()[heldKey]?.call(),
-      );
-      final marked = [for (final entry in _markedItems(control)) entry.item];
-      for (final value in _chosenOf(step.arguments.first)) {
-        final item = marked.where((item) => item.value == value).firstOrNull;
-        if (item != null && item.disabled && !holds.contains(value)) {
-          return '"${item.label}" in $name is disabled now.';
-        }
-      }
-      return null;
+      final item = _disabledChoice(control, heldKey, step.arguments.first);
+      return item == null ? null : '"${item.label}" in $name is disabled now.';
     }
 
     if (blocked() case final message?) {
@@ -3299,6 +3379,9 @@ class ObservationRegistry {
     if (_cancelledNow) {
       _stepMessage = '${step.action} on ${control.ref} was cancelled.';
       return AgentStatus.cancelled;
+    }
+    if (control._blocked case final why? when control._mounted) {
+      return _refuseUnavailable(control, why);
     }
     final method = control._mounted ? control._methods[step.action] : null;
     if (method == null) return AgentStatus.unavailable;
@@ -3888,6 +3971,7 @@ class ObservedControl {
   bool get _opensPlaces =>
       _places != null &&
       !hidden &&
+      _blocked == null &&
       (!secret || _places!()?.action == 'setOpen');
   Object? Function()? _resolveRowKey;
   final String? _label;
@@ -3963,6 +4047,32 @@ class ObservedControl {
   AgentStepConfirms? _stepConfirms;
   AgentStepItems? _stepItems;
   bool Function(AgentStep)? _refuses;
+  String? Function()? _unavailable;
+  bool Function()? _locked;
+
+  /// Popups, whose content a person reaches while what opens them is disabled.
+  static const _popups = {
+    'dialog',
+    'alert-dialog',
+    'drawer',
+    'popover',
+    'tooltip',
+    'hover-card',
+    'menu',
+  };
+
+  /// Why it takes nothing from an agent now, since a person can't use it
+  /// either, or null. Every step, look and restore of an agent's asks here.
+  String? get _blocked {
+    if (_popups.contains(component)) {
+      // It opens from its trigger, wherever that is.
+      return _read?.call()['open'] == true ? null : _unavailable?.call();
+    }
+    return _unavailable?.call() ??
+        (_placement?.surroundingDisabled?.call() == true
+            ? 'the field set around it is disabled'
+            : null);
+  }
 
   /// What a person must approve before any step on it: its own mark or the
   /// one on the region around it, and what its group adds.
@@ -3986,7 +4096,7 @@ class ObservedControl {
   final Iterable<AgentItem>? Function()? _renderedItems;
   final int? _dataPreviewLimit;
   Map<String, AgentMethod> get _methods {
-    if (hidden) return const {};
+    if (hidden || _blocked != null) return const {};
     if (!secret) return _actions?.call() ?? const {};
     // How a private field shows, like a password as text or a list open,
     // isn't what it holds, so an agent can change that.
@@ -4579,6 +4689,11 @@ class SdkHistory with ControllerNotifications {
     }
     final before = _position;
     final caller = source ?? currentChangeSource;
+    // An agent can't undo what it couldn't change now.
+    if (caller == ChangeSource.agent &&
+        !registry._takesChange(control, change.key, next)) {
+      return false;
+    }
     _restoring = (change.ref, change.key, caller);
     try {
       return withRestorationSource(
@@ -4629,7 +4744,11 @@ class SdkHistory with ControllerNotifications {
 
   /// Whether [allow] lets the restore of [change] to [value], or null when
   /// nobody answered in time.
-  Future<bool?> _allowed(ObservedChange change, Object? value) async {
+  Future<bool?> _allowed(
+    ObservedChange change,
+    Object? value,
+    ChangeSource caller,
+  ) async {
     final ask = allow;
     if (ask == null) return true;
     final control = registry.lookup(change.ref);
@@ -4654,6 +4773,11 @@ class SdkHistory with ControllerNotifications {
               .timeout(timeout, onTimeout: () => null)
         : await decision;
     if (allowed != true || _disposed) return allowed == null ? null : false;
+    // The dialog that asked can take a moment to leave the page.
+    bool covered() => control._mounted && control._inert?.call() == true;
+    if (caller == ChangeSource.agent && covered()) {
+      await registry._settle(_Look(null, null), covered);
+    }
     approved.add(step, marks);
     if (control._readsMarks) await registry._readMarks(control, step);
     return !_disposed &&
@@ -4690,7 +4814,7 @@ class SdkHistory with ControllerNotifications {
       for (final change in keys.values) {
         final expected = _valueAt(change, _position);
         final next = _valueAt(change, _position, omit: source);
-        final allowed = answered ? await _allowed(change, next) : false;
+        final allowed = answered ? await _allowed(change, next, caller) : false;
         answered = answered && allowed != null;
         if (allowed != true ||
             !_restore(change, expected, next, source: caller)) {
@@ -4750,7 +4874,7 @@ class SdkHistory with ControllerNotifications {
           notifyListeners();
           continue;
         }
-        if (await _allowed(change, value) != true ||
+        if (await _allowed(change, value, caller) != true ||
             !_restore(change, expected, value, source: caller)) {
           return [change];
         }
@@ -4891,6 +5015,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
   List<String> Function()? _resolveSections;
   late bool Function(T) _write;
   late bool Function() _locked;
+  String? Function()? _unavailable;
   bool Function()? _resolveSecret, _canReplaceSecretSelection;
   AgentRefusalReason? _explainRefusal;
   AgentStepConfirms? _stepConfirms;
@@ -4926,8 +5051,10 @@ class ValueObservationBinding<T> with ObservationPlacement {
     AgentRefusalReason? explainRefusal,
     AgentStepConfirms? stepConfirms,
     AgentStepItems? stepItems,
+    String? Function()? unavailable,
   }) {
     _entry?.noteHeld();
+    _unavailable = unavailable;
     _stepConfirms = stepConfirms;
     _stepItems = stepItems;
     _explainRefusal = explainRefusal;
@@ -5048,6 +5175,8 @@ class ValueObservationBinding<T> with ObservationPlacement {
       items: () => _items?.call() ?? const [],
       renderedItems: () => _renderedItems?.call() ?? renderedItemMarks?.call(),
       dataPreviewLimit: dataPreviewLimit,
+      unavailable: () => _unavailable?.call(),
+      locked: () => _locked(),
       actions: () => _locked()
           ? {}
           : {

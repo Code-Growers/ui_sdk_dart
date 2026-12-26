@@ -37,14 +37,20 @@ _ModelContext? _findModelContext() {
 /// queued and running calls.
 ///
 /// Because a browser agent is external to the application, [allow] is required
-/// to approve each step (including steps marked with `confirm`).
+/// to approve each step (including steps marked with `confirm`). [onError] gets
+/// what your code throws during a call.
 void Function() registerTools(
   ObservationRegistry registry, {
   required AgentAllow allow,
+  AgentToolError? onError,
 }) {
   final context = _findModelContext();
   if (context == null) return () {};
-  final registration = AgentToolRegistration(registry, allow: allow);
+  final registration = AgentToolRegistration(
+    registry,
+    allow: allow,
+    onError: onError,
+  );
   final controller = web.AbortController();
   final options = JSObject()..['signal'] = controller.signal;
 

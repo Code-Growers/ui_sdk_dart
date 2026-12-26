@@ -514,7 +514,7 @@ class SdkColor {
 
   SdkColor toGamut([SdkColorSpace gamut = SdkColorSpace.srgb]) {
     if (inGamut(gamut)) return this;
-    final polar = convert(SdkColorSpace.oklch), l = polar.coords[0]!;
+    final polar = convert(SdkColorSpace.oklch), l = polar.coords[0] ?? 0;
     if (l >= 1 || l <= 0) {
       return SdkColor(
         gamut,
@@ -529,7 +529,7 @@ class SdkColor {
     );
     var clipped = clip(this);
     if (clipped.distance(this) < .02) return clipped.convert(space);
-    var low = 0.0, high = polar.coords[1]!, inside = true;
+    var low = 0.0, high = polar.coords[1] ?? 0.0, inside = true;
     while (high - low > .0001) {
       final mid = (high + low) / 2,
           probe = SdkColor(SdkColorSpace.oklch, [

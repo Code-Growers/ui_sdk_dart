@@ -211,6 +211,10 @@ class ToastRegionApi {
     );
   }
 
+  /// Whether a person can dismiss the toast [id], or null while it isn't shown.
+  bool? _dismissible(String id) =>
+      region.visible.where((toast) => toast.id == id).firstOrNull?.dismissible;
+
   ToastActionState _action(String id, {required bool cancel}) {
     final toast = _entry(id) ?? toaster.entry(id);
     final action = cancel ? toast?.cancel : toast?.action;
@@ -252,8 +256,18 @@ final toastRegionPrimitive =
               'dismiss': (args) =>
                   args.length == 1 &&
                   args.single is String &&
+                  api._dismissible(args.single as String) == true &&
                   api.toaster.dismiss(args.single as String),
             },
+      agentRefusal: (api, step, name) {
+        if (step.action != 'dismiss') return null;
+        final id = step.arguments.firstOrNull;
+        return switch (id is String ? api._dismissible(id) : null) {
+          true => null,
+          false => "A person can't dismiss the toast $id in $name either.",
+          null => '$name shows no toast $id now.',
+        };
+      },
       parts: (_, api) => (
         region: PrimitiveSlot<void, ToastRegionState>((_) {
           final o = api.options;

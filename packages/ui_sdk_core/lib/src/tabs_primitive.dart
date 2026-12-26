@@ -533,7 +533,9 @@ final tabsPrimitive =
       observedKey: 'value',
       restore: (api, value) =>
           value is String &&
-          !api._isPrivate(value) &&
+          // The app and a person can undo what an agent may not see.
+          !(currentChangeSource == ChangeSource.agent &&
+              api._isPrivate(value)) &&
           api.isEnabled(value) &&
           api.setValue(value),
       agentActions: (_, api) => api._actions(),

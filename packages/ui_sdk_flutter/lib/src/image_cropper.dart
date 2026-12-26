@@ -8,6 +8,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
 import 'control.dart';
+import 'host_privacy.dart';
 
 /// Crops, zooms, rotates and flips an image with handles, keys and gestures.
 class SdkImageCropper extends StatefulWidget {
@@ -432,6 +433,7 @@ class _Cropper extends State<SdkImageCropper> {
               height: 28,
               child: SdkSlider(
                 controller: zoomSlider,
+                observe: widget.observe || HostPrivacy.of(context) != null,
                 thumbLabel: (_) => 'Zoom',
                 format: (v) => '${(v * 100).round()}%',
                 disabled: c.disabled || c.crop == null,

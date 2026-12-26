@@ -150,6 +150,8 @@ class PrimitiveDefinition<O, S, A, P> {
     this.agentConfirm,
     this.agentStepConfirms,
     this.agentStepItems,
+    this.agentUnavailable,
+    this.agentRefusal,
     this.secretOptions,
     this.privateParent,
     this.offLimitsParent,
@@ -208,6 +210,15 @@ class PrimitiveDefinition<O, S, A, P> {
   /// The items an agent's step changes beside those it names, by value, like
   /// a tree's rows that check with their parent.
   final Iterable<String> Function(A api, AgentStep step)? agentStepItems;
+
+  /// Why an agent can't use it now, since a person can't either, like "its
+  /// trigger is disabled". Without this, a disabled field set around it says
+  /// so. An open popup still takes steps.
+  final String? Function(A api)? agentUnavailable;
+
+  /// Why it turned down a step, said of the control called `name`. Null leaves
+  /// the reason to the registry.
+  final String? Function(A api, AgentStep step, String name)? agentRefusal;
   final bool Function(O options)? secretOptions;
 
   /// A private enclosing control also redacts the names of its individual members.
@@ -275,6 +286,9 @@ class PrimitiveContext<O, S> with ControllerNotifications {
   }
 
   bool get mounted => !_disposed;
+
+  /// Whether slots are read with earlier props only to compare what they show.
+  bool get comparing => _views.comparing;
 
   bool _formDisabled = false;
 
@@ -680,6 +694,19 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
         ...?definition.agentState?.call(context.options, api),
       },
       actions: _agentActions,
+      unavailable: () => !context.mounted
+          ? null
+          : definition.agentUnavailable != null
+          ? definition.agentUnavailable!(api)
+          : context.formDisabled
+          ? 'the field set around it is disabled'
+          : null,
+      locked: _lockedNow,
+      explainRefusal: definition.agentRefusal == null
+          ? null
+          : (step, name, secret) => context.mounted && !secret
+                ? definition.agentRefusal!(api, step, name)
+                : null,
       reads: definition.agentReads == null
           ? null
           : () => definition.agentReads!(api),
@@ -694,6 +721,28 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
                 sameObservedValue(context.state, value);
       },
     );
+  }
+
+  /// Whether its api, controller or options say it's disabled or read-only, to
+  /// say why it takes no step.
+  bool _lockedNow() {
+    if (!context.mounted) return false;
+    final dynamic object = api, options = context.options;
+    for (final read in <Object? Function()>[
+      () => object.disabled,
+      () => object.readOnly,
+      () => object.controller.disabled,
+      () => object.controller.readOnly,
+      () => options.disabled,
+      () => options.readOnly,
+    ]) {
+      try {
+        if (read() == true) return true;
+      } on NoSuchMethodError {
+        // It has no such state.
+      }
+    }
+    return false;
   }
 
   Map<String, AgentMethod> _agentActions() {
@@ -832,6 +881,7 @@ class PrimitiveSlot<Props, View> {
 class _SlotViews {
   static _SlotViews? building;
   static const _limit = 256;
+  bool comparing = false;
   final _shown = <PrimitiveSlot<dynamic, dynamic>, Map<Object?, Object?>>{};
   bool _overflow = false;
 
@@ -855,6 +905,7 @@ class _SlotViews {
 
   /// Whether nothing read is known to look the same now. Forgets the reads.
   bool changed() {
+    comparing = true;
     try {
       if (_overflow || _shown.isEmpty) return true;
       for (final MapEntry(key: slot, value: seen) in _shown.entries) {
@@ -870,6 +921,7 @@ class _SlotViews {
       }
       return false;
     } finally {
+      comparing = false;
       _shown.clear();
       _overflow = false;
     }

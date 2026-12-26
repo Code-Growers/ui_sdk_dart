@@ -135,12 +135,15 @@ class TokenInputApi {
 
     bind(_context.options);
     _context.onOptions(bind);
-    _context.onDispose(() => _detach?.call());
+    _context.onDispose(() {
+      _detach?.call();
+      _unlock?.call();
+    });
   }
 
   final PrimitiveContext<SdkTokenInputOptions, List<Object?>> _context;
   late TokenInputController _controller;
-  void Function()? _detach;
+  void Function()? _detach, _unlock;
 
   TokenInputController get controller => _controller;
   SdkTokenInputOptions get options => _context.options;
@@ -169,7 +172,9 @@ class TokenInputApi {
   void _use(TokenInputController next) {
     if (_detach != null && identical(next, _controller)) return;
     _detach?.call();
+    _unlock?.call();
     _controller = next;
+    _unlock = next.bindLocked(() => _locked);
     _detach = _context.listenTo(next, () {
       if (!_context.setState(next.agentValue)) _context.notifyListeners();
     });
@@ -195,7 +200,10 @@ final tokenInputPrimitive =
       api: TokenInputApi._,
       observedKey: 'value',
       restore: (api, value) =>
-          !api._locked && api.controller.writeAgentValue(value),
+          api._context.mounted &&
+          !api.options.disabled &&
+          !api.options.readOnly &&
+          api.controller.writeAgentValue(value),
       agentActions: (_, api) => api._locked
           ? const <String, AgentMethod>{}
           : api.controller.agentActions(),

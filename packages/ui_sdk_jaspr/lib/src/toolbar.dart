@@ -197,7 +197,13 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   void initState() {
     super.initState();
     request = c.focusRequest;
-    if (rendersOnClient(context)) c.addListener(refresh);
+    if (rendersOnClient(context)) attach();
+  }
+
+  void Function()? release;
+  void attach() {
+    c.addListener(refresh);
+    release = c.bindFormDisabled(() => fieldsetDisabled);
   }
 
   @override
@@ -208,10 +214,11 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
       observer?.disconnect();
       observer = null;
       old.controller.removeListener(refresh);
+      release?.call();
       composition?.dispose();
       composition = null;
       request = c.focusRequest;
-      if (rendersOnClient(context)) c.addListener(refresh);
+      if (rendersOnClient(context)) attach();
     }
   }
 
@@ -220,6 +227,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
     observed?.detach();
     observed = null;
     c.removeListener(refresh);
+    release?.call();
     observer?.disconnect();
     composition?.dispose();
     super.dispose();

@@ -148,9 +148,9 @@ class _NativeControl {
           : null,
       // A mark can come and go on any element around it.
       resolveConfirm: () => agentConfirm(node),
-      // An approved step on a marked text input stops behind a modal.
+      // A person can't write in a text input behind a modal.
       inert: metadata.kind == _NativeKind.text
-          ? () => agentConfirm(node) != null && DialogLayer.covers(node)
+          ? () => DialogLayer.covers(node)
           : null,
       stepConfirms: (_) => replacedConfirms(),
       read: () => {

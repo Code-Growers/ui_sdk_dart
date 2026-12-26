@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
+import 'host_privacy.dart';
 import 'slider.dart';
 
 /// Picks a color from an area, sliders and text fields, in any of the supported
@@ -200,6 +201,7 @@ class _Picker extends State<SdkColorPicker> {
               height: 30,
               child: SdkSlider(
                 controller: slider(ch),
+                observe: widget.observe || HostPrivacy.of(context) != null,
                 thumbLabel: (_) => ch.name,
                 disabled: c.disabled,
                 readOnly: c.readOnly,

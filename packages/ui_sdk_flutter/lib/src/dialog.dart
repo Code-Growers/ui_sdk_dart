@@ -809,6 +809,11 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   void Function()? unregister;
   late void Function() detachTrigger;
   final focus = FocusNode();
+  void attachTrigger() => detachTrigger = widget.controller.registerTrigger(
+    context,
+    enabled: () =>
+        mounted && !widget.disabled && !SdkFieldSet.disabledOf(context),
+  );
   void bind() {
     unregister?.call();
     if (widget.shortcut == null) return;
@@ -838,7 +843,7 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   @override
   void initState() {
     super.initState();
-    detachTrigger = widget.controller.registerTrigger(context);
+    attachTrigger();
     bind();
   }
 
@@ -847,7 +852,7 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
       detachTrigger();
-      detachTrigger = widget.controller.registerTrigger(context);
+      attachTrigger();
     }
     if (old.shortcut != widget.shortcut) bind();
   }

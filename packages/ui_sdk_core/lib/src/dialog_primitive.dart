@@ -4,6 +4,7 @@ import 'controller.dart';
 import 'dialog.dart';
 import 'drawer.dart';
 import 'popover.dart' show PopupPresentation;
+import 'popup_triggers.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';
 
@@ -214,6 +215,27 @@ class DialogApi {
   late SdkDialogController _controller;
   SdkDialogController get controller => _controller;
   Object? Function(String? id)? _trigger;
+  late final _triggers = PopupTriggers(_context);
+
+  /// Whether a rendered trigger can be used now, or null while none is
+  /// rendered. The renderer asks `enabled` with the props of a trigger part.
+  void bindRenderedTriggers(
+    bool? Function(bool Function(Map<String, Object?> props) enabled) usable,
+  ) {
+    if (_context.mounted) _triggers.rendered = usable;
+  }
+
+  String? get _unavailable {
+    if (isOpen) return null;
+    // Triggers outside the primitive register with the controller.
+    if (controller.mountedTriggers.isNotEmpty) {
+      return controller.triggersDisabled && !_triggers.usable
+          ? 'its trigger is disabled'
+          : null;
+    }
+    return _triggers.unavailable;
+  }
+
   var _descriptions = 0;
 
   SdkDialogOptions get options => _context.options;
@@ -253,19 +275,22 @@ class DialogApi {
     );
   }
 
-  DialogTriggerState _triggerState(DialogTriggerProps props) => (
-    open: isOpen,
-    disabled: props.disabled,
-    controls: id,
-    press: ({shortcut = false}) {
-      if (!_context.mounted || props.disabled) return;
-      controller.pressFrom(
-        _trigger?.call(props.id) ?? props.id ?? props,
-        payload: props.payload,
-        shortcut: shortcut,
-      );
-    },
-  );
+  DialogTriggerState _triggerState(DialogTriggerProps props) {
+    _triggers.saw(props.id, payload: props.payload, disabled: props.disabled);
+    return (
+      open: isOpen,
+      disabled: props.disabled,
+      controls: id,
+      press: ({shortcut = false}) {
+        if (!_context.mounted || props.disabled) return;
+        controller.pressFrom(
+          _trigger?.call(props.id) ?? props.id ?? props,
+          payload: props.payload,
+          shortcut: shortcut,
+        );
+      },
+    );
+  }
 
   DialogContentState _content() => (
     id: id,
@@ -322,7 +347,11 @@ _dialog<O extends SdkDialogOptions, A extends DialogApi, P>(
       return !api.isOpen;
     },
   },
-  bindings: (api) => {'description': (_) => api._bindDescription()},
+  agentUnavailable: (api) => api._unavailable,
+  bindings: (api) => {
+    'description': (_) => api._bindDescription(),
+    'trigger': api._triggers.bind,
+  },
   parts: parts,
 );
 

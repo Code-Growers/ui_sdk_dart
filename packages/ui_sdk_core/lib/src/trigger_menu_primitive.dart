@@ -12,6 +12,7 @@ class SdkTriggerMenuOptions {
     required this.id,
     required TriggerMenuController this.controller,
     this.label = 'Suggestions',
+    this.editorLocked = false,
   }) : editor = null,
        editorAdapter = null,
        triggers = const [],
@@ -47,11 +48,17 @@ class SdkTriggerMenuOptions {
     this.plainText = false,
     this.dismissible = true,
     this.onDismissAttempt,
+    this.editorLocked = false,
   }) : controller = null;
 
   /// Prefixes the list and option ids.
   final String id;
   final TriggerMenuController? controller;
+
+  /// Whether the editor is disabled or read-only, so nothing can be chosen. A
+  /// [TokenInputController] that mounted editors share and a
+  /// [TextEditorAdapter] with `isReadOnly` tell it themselves.
+  final bool editorLocked;
   final TokenInputController? editor;
   final TextEditorAdapter? editorAdapter;
   final String label;
@@ -161,9 +168,16 @@ class TriggerMenuApi {
     if (_owned) _controller.dispose();
     _owned = owned;
     _controller = next;
-    _detach = _context.listenTo(next, () {
+    final release = next.bindEditorLocked(
+      () => options.editorLocked || _context.formDisabled,
+    );
+    final stop = _context.listenTo(next, () {
       if (!_context.setState(next.open)) _context.notifyListeners();
     });
+    _detach = () {
+      release();
+      stop();
+    };
     _context.setState(next.open);
   }
 
@@ -221,11 +235,14 @@ class TriggerMenuApi {
       id: optionId(value),
       label: item?.label ?? value,
       active: c.active == value,
-      disabled: item?.disabled ?? true,
+      disabled: c.editorLocked || (item?.disabled ?? true),
       index: index,
       count: c.items.length,
       press: () {
-        if (_context.mounted && item != null && !item.disabled) {
+        if (_context.mounted &&
+            !c.editorLocked &&
+            item != null &&
+            !item.disabled) {
           c.choose(value);
         }
       },
@@ -252,7 +269,8 @@ final triggerMenuPrimitive =
             args.isEmpty &&
             (!api.controller.open ||
                 api.setOpen(false) && !api.controller.open),
-        if (api.controller.open) 'choose': api.controller.chooseFromAgent,
+        if (api.controller.open && !api.controller.editorLocked)
+          'choose': api.controller.chooseFromAgent,
       },
       bindings: (api) => {
         'group-label': api._groupLabels.bind,

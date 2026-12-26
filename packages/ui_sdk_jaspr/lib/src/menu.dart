@@ -289,7 +289,7 @@ class _Menu extends State<SdkMenu> {
       c,
       component.triggerShortcut,
       component.id,
-      () => web.document.getElementById(triggerId),
+      () => component.disabled ? null : web.document.getElementById(triggerId),
       () {
         point = null;
         return (key: triggerId, payload: component.payload);
@@ -297,10 +297,22 @@ class _Menu extends State<SdkMenu> {
     );
   }
 
+  // A typed primitive that hosts the menu reads its trigger from the
+  // controller.
+  void Function()? unregisterTrigger;
+  void bindTrigger() {
+    unregisterTrigger?.call();
+    unregisterTrigger = component.observe
+        ? null
+        : c.registerAgentTrigger(agentTrigger, owner: component.id);
+  }
+
   Iterable<web.Element> shortcutAnchors() sync* {
     if (c.open) yield* panels.where(canUsePopupTrigger);
     final primary = web.document.getElementById(triggerId);
-    if (primary != null && canUsePopupTrigger(primary)) yield primary;
+    if (primary != null && !component.disabled && canUsePopupTrigger(primary)) {
+      yield primary;
+    }
     for (final key
         in c
             .mountedTriggerAnchors(owner: component.id)
@@ -365,6 +377,7 @@ class _Menu extends State<SdkMenu> {
       component.externalTrigger ?? '${component.id}-trigger';
   MenuAgentTrigger? agentTrigger() {
     if (!kIsWeb ||
+        component.disabled ||
         !canUsePopupTrigger(web.document.getElementById(triggerId))) {
       return null;
     }
@@ -770,6 +783,7 @@ class _Menu extends State<SdkMenu> {
     if (kIsWeb) {
       input.attach();
       bindTriggerKey();
+      bindTrigger();
       unregisterShortcuts = c.registerShortcuts(shortcuts, owner: component.id);
       web.document.addEventListener('pointerdown', outside, true.toJS);
       web.document.addEventListener('scroll', scroll, true.toJS);
@@ -791,6 +805,12 @@ class _Menu extends State<SdkMenu> {
         old.id != component.id ||
         old.triggerShortcut != component.triggerShortcut) {
       bindTriggerKey();
+    }
+    if (kIsWeb &&
+        (old.controller != c ||
+            old.id != component.id ||
+            old.observe != component.observe)) {
+      bindTrigger();
     }
     if (kIsWeb && (old.controller != c || old.id != component.id)) {
       unregisterShortcuts?.call();
@@ -841,6 +861,7 @@ class _Menu extends State<SdkMenu> {
     unbindHold?.call();
     unregisterShortcuts?.call();
     unregisterTriggerKey?.call();
+    unregisterTrigger?.call();
     _clearAnchors();
     scrollLock.release();
     if (kIsWeb) modalLayer.release();
@@ -971,8 +992,12 @@ class _Menu extends State<SdkMenu> {
   web.HTMLElement? externalElement;
   final externalListeners = <String, JSFunction>{};
 
+  /// Whether the menu, and not the app, said that the element is disabled.
+  bool externalDisabled = false;
+
   /// The built-in trigger's state on [SdkMenu.externalTrigger]'s element.
   Map<String, String?> externalAttributes() => {
+    if (externalDisabled) 'aria-disabled': component.disabled ? 'true' : null,
     'aria-haspopup': 'menu',
     'aria-expanded': (c.open && activeId == triggerId).toString(),
     'aria-controls': c.open || exiting
@@ -1008,6 +1033,9 @@ class _Menu extends State<SdkMenu> {
       }
     }
     if (el == null) return;
+    if (component.disabled && el.getAttribute('aria-disabled') != 'true') {
+      externalDisabled = true;
+    }
     for (final MapEntry(:key, :value) in externalAttributes().entries) {
       if (value == null) {
         el.removeAttribute(key);
@@ -1015,6 +1043,7 @@ class _Menu extends State<SdkMenu> {
         el.setAttribute(key, value);
       }
     }
+    if (!component.disabled) externalDisabled = false;
   }
 
   void unbindExternalTrigger() {
@@ -1027,6 +1056,7 @@ class _Menu extends State<SdkMenu> {
     for (final key in externalAttributes().keys) {
       old.removeAttribute(key);
     }
+    externalDisabled = false;
     externalElement = null;
   }
 

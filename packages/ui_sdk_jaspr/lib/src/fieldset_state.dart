@@ -17,6 +17,15 @@ bool disabledByFieldset(web.Element control, Iterable<web.Element> fieldsets) =>
           set.querySelector(':scope > legend')?.contains(control) != true,
     );
 
+/// Whether a disabled fieldset around [root] takes the native controls in it
+/// from a person. Links and authored elements keep working there, so a
+/// component made of those alone says itself what it does.
+bool lockedByFieldset(web.Element root) {
+  const native = 'button, input, select, textarea';
+  return disabledByFieldset(root, ancestorFieldsets(root)) &&
+      (root.matches(native) || root.querySelector(native) != null);
+}
+
 /// Mirrors native disabled-fieldset inheritance without treating a control's
 /// own disabled attribute as inherited state.
 mixin FieldsetState<T extends StatefulComponent> on State<T> {

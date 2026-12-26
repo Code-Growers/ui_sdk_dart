@@ -257,6 +257,19 @@ enum TokenDeletionUnit { character, word, line }
 enum TokenDeletion { whole, select, revert }
 
 class TokenInputController with ControllerNotifications {
+  final _locks = <Object, bool Function()>{};
+
+  /// Tells whether a mounted editor is disabled or read-only, so a menu that
+  /// writes into it, like suggestions, waits. Returns what ends that.
+  void Function() bindLocked(bool Function() read) {
+    final editor = Object();
+    _locks[editor] = read;
+    return () => _locks.remove(editor);
+  }
+
+  /// Whether every mounted editor is disabled or read-only.
+  bool get locked => _locks.isNotEmpty && _locks.values.every((read) => read());
+
   TokenInputController({
     List<TokenInputSegment> initial = const [],
     List<TokenInputSegment>? controlledValue,

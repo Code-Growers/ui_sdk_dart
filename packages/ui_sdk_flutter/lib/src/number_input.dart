@@ -13,6 +13,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'control.dart';
 import 'direct_drag.dart';
 import 'field.dart';
+import 'number_editing.dart';
 
 /// A number field with step buttons, keyboard steps and locale-aware
 /// formatting.
@@ -138,7 +139,12 @@ class _NumberState extends State<SdkNumberInput>
   }
 
   void focusChanged() {
-    if (!node.hasFocus) c.commitText();
+    if (node.hasFocus) {
+      removeNumberGroups(editor, c);
+    } else {
+      c.commitText();
+    }
+    c.setFocused(node.hasFocus);
   }
 
   @override
@@ -166,6 +172,11 @@ class _NumberState extends State<SdkNumberInput>
     if (old.controller != c) {
       old.controller.removeListener(sync);
       old.controller.setFormDisabled(this, false);
+      // Listeners can't rebuild while the tree changes.
+      scheduleMicrotask(() {
+        old.controller.setFocused(false);
+        if (mounted) c.setFocused(node.hasFocus);
+      });
       c.setFormDisabled(this, SdkFieldSet.disabledOf(context));
       wheel?.cancel();
       clearPress();
@@ -183,6 +194,8 @@ class _NumberState extends State<SdkNumberInput>
     clearPress();
     c.removeListener(sync);
     c.setFormDisabled(this, false);
+    final owner = c;
+    scheduleMicrotask(() => owner.setFocused(false));
     node.removeListener(focusChanged);
     node.dispose();
     editor.dispose();

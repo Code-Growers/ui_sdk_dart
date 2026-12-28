@@ -1,3 +1,12 @@
+## 0.1.0-dev.24
+
+- **Breaking:** typing in a combobox or autocomplete highlights a match by default, so Enter chooses it instead of keeping the typed text. An option whose label is the text wins over an earlier partial match. Set `autoHighlight: false` to keep the old behavior, like in a search field, or `ComboboxAutoHighlight.none` in `SdkComboboxOptions.declarative`. A combobox with `allowCustomValue` highlights nothing unless you turn it on.
+- Text that is set from code or emptied highlights nothing, also with `autoHighlight: true`. Only `ComboboxAutoHighlight.always` still highlights a match then.
+- An autocomplete whose app passes the same `value` again keeps the option that the arrow keys highlighted.
+- **Breaking:** `parseNumber` and number inputs take a group separator only where the locale writes one. In English, `1,234` is still 1234, but `12,5` now gives null instead of 125, and a number input with such text goes back to its last value.
+- A focused number input shows its value without group separators. Add `setFocused` to `NumberInputController` and `NumberInputApi`, which the Jaspr and Flutter packages call for you. Call it from a renderer of your own. `displayUngrouped` gives that text.
+- Follow Vercel UI SDK at revision `cd76faa`.
+
 ## 0.1.0-dev.23
 
 - Follow Vercel UI SDK at revision `02514dc`.

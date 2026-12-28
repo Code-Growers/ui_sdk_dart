@@ -36,7 +36,7 @@ class SdkComboboxOptions {
        onOpenChange = null,
        emptyItems = null,
        filter = SuggestionFilter.contains,
-       autoHighlight = ComboboxAutoHighlight.none,
+       autoHighlight = ComboboxAutoHighlight.whileTyping,
        keepQuery = false,
        allowCustomValue = false,
        onHighlight = null,
@@ -71,7 +71,7 @@ class SdkComboboxOptions {
     this.onOpenChange,
     this.emptyItems,
     this.filter = SuggestionFilter.contains,
-    this.autoHighlight = ComboboxAutoHighlight.none,
+    ComboboxAutoHighlight? autoHighlight,
     this.keepQuery = false,
     this.allowCustomValue = false,
     this.onHighlight,
@@ -88,7 +88,12 @@ class SdkComboboxOptions {
     this.onCreate,
     this.createLabel,
     this.createMinLength = 1,
-  }) : controller = null;
+  }) : autoHighlight =
+           autoHighlight ??
+           (allowCustomValue
+               ? ComboboxAutoHighlight.none
+               : ComboboxAutoHighlight.whileTyping),
+       controller = null;
 
   /// Prefixes the input, list and option ids.
   final String id;
@@ -109,6 +114,9 @@ class SdkComboboxOptions {
   final bool defaultOpen;
   final void Function(ValueChange<bool, SuggestionReason> change)? onOpenChange;
   final SuggestionFilter filter;
+
+  /// What typing or opening the list highlights. By default typing highlights
+  /// a match, so Enter chooses it, and with [allowCustomValue] nothing does.
   final ComboboxAutoHighlight autoHighlight;
   final bool keepQuery, allowCustomValue;
   final void Function(String? value, int index)? onHighlight;
@@ -154,7 +162,7 @@ class SdkAutocompleteOptions {
        emptyItems = null,
        filter = SuggestionFilter.contains,
        inlineComplete = false,
-       autoHighlight = false,
+       autoHighlight = true,
        openOnFocus = false,
        submitOnSelect = false,
        onHighlight = null,
@@ -180,7 +188,7 @@ class SdkAutocompleteOptions {
     this.emptyItems,
     this.filter = SuggestionFilter.contains,
     this.inlineComplete = false,
-    this.autoHighlight = false,
+    this.autoHighlight = true,
     this.openOnFocus = false,
     this.submitOnSelect = false,
     this.onHighlight,
@@ -209,7 +217,11 @@ class SdkAutocompleteOptions {
   final void Function(ValueChange<bool, SuggestionReason> change)? onOpenChange;
   final void Function(String text)? onSubmit;
   final SuggestionFilter filter;
-  final bool inlineComplete, autoHighlight, openOnFocus, submitOnSelect;
+
+  /// Whether typing highlights a match, so Enter chooses it. Turn it off where
+  /// Enter should keep the typed text, like in a search field.
+  final bool autoHighlight;
+  final bool inlineComplete, openOnFocus, submitOnSelect;
   final void Function(String? value, int index)? onHighlight;
   final bool loop, disabled, readOnly, required, dismissible;
   final void Function(SuggestionReason reason)? onDismissAttempt;

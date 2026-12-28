@@ -138,10 +138,16 @@ class _NumberState extends State<SdkNumberInput>
       wheel?.cancel();
       old.controller.removeListener(refresh);
       old.controller.setFormDisabled(this, false);
+      scheduleMicrotask(() => old.controller.setFocused(false));
       c.setFormDisabled(this, fieldsetDisabled);
       request = c.focusRequest;
       if (rendersOnClient(context)) c.addListener(refresh);
-      if (kIsWeb) bindFormEvents();
+      if (kIsWeb) {
+        bindFormEvents();
+        scheduleMicrotask(() {
+          if (mounted) c.setFocused(el?.matches(':focus') == true);
+        });
+      }
     }
   }
 
@@ -154,6 +160,8 @@ class _NumberState extends State<SdkNumberInput>
     wheel?.cancel();
     c.removeListener(refresh);
     c.setFormDisabled(this, false);
+    final owner = c;
+    scheduleMicrotask(() => owner.setFocused(false));
     if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
     super.dispose();
   }
@@ -313,16 +321,28 @@ class _NumberState extends State<SdkNumberInput>
               composing = false;
               c.type(el!.value);
             },
+            'focus': (_) {
+              final input = el, owner = c;
+              if (input == null) return;
+              focusNumberEditor(input, () => owner, () {
+                if (mounted && c == owner) owner.setFocused(true);
+              });
+            },
             'blur': (event) {
               // Chrome blurs a focused field as it leaves the page, in the
               // middle of a render. Commit once the render is done, and not
               // at all if the field left. A script's blur commits at once.
-              if (!event.isTrusted) {
+              void leave() {
                 c.commitText();
+                c.setFocused(false);
+              }
+
+              if (!event.isTrusted) {
+                leave();
                 return;
               }
               scheduleMicrotask(() {
-                if (mounted) c.commitText();
+                if (mounted) leave();
               });
             },
             'keydown': (event) {

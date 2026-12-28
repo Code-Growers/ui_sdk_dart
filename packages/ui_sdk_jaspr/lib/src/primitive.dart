@@ -28,6 +28,8 @@ import 'dom_tree.dart'
         pageLocale;
 import 'host_privacy.dart';
 import 'input_event.dart' show isComposingInput, isKeyEvent;
+import 'field.dart' show fieldReaches;
+import 'number_form_events.dart';
 import 'observation_names.dart'
     show
         agentChoiceConfirm,

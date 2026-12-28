@@ -69,4 +69,48 @@ void main() {
       expect(api.controller.isDisabled, isTrue);
     },
   );
+
+  testWidgets('an authored focused field drops its group separators', (
+    tester,
+  ) async {
+    final text = TextEditingController();
+    final node = FocusNode();
+    addTearDown(text.dispose);
+    addTearDown(node.dispose);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, _) => SdkPrimitive(
+          definition: numberInputPrimitive,
+          options: const SdkNumberInputOptions.declarative(
+            defaultValue: 1234567,
+          ),
+          builder: (instance) {
+            final control = instance.parts.control.resolve(null);
+            if (text.text != control.text) text.text = control.text;
+            return SdkPrimitivePart(
+              slot: 'control',
+              builder: (_) => EditableText(
+                controller: text,
+                focusNode: node,
+                style: const TextStyle(),
+                cursorColor: const Color(0xff000000),
+                backgroundCursorColor: const Color(0xff000000),
+                onChanged: control.type,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    expect(text.text, '1,234,567');
+    text.selection = const TextSelection.collapsed(offset: 5);
+    node.requestFocus();
+    await tester.pump();
+    expect(text.text, '1234567');
+    expect(text.selection.baseOffset, 4);
+    node.unfocus();
+    await tester.pumpAndSettle();
+    expect(text.text, '1,234,567');
+  });
 }

@@ -108,7 +108,7 @@ export "src/scroll_area.dart";
 export "src/waterfall.dart";
 export "src/otp_input.dart";
 export "src/number_input.dart";
-export "src/field.dart";
+export "src/field.dart" hide fieldReaches;
 export "src/text_input.dart";
 export 'src/text_field_adapter.dart' show TextFieldAdapter, TextFieldChange;
 export "src/file_input.dart";

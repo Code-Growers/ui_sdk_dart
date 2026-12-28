@@ -5,6 +5,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'controller_view.dart';
 import 'field.dart' show SdkFieldSet;
 import 'host_privacy.dart';
+import 'number_editing.dart';
 import 'observation_choices.dart';
 import 'popover.dart' show PopupTriggerAnchor;
 import 'shortcuts.dart' show behindModal;
@@ -426,6 +427,21 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       });
     } else if (instance.api case NumberInputApi api) {
       api.bindFocusHandler(() => focusPart('control'));
+      final owner = instance.context;
+      var focused = false;
+      void focusChanged() {
+        if (!mounted || !owner.mounted) return;
+        final part = renderedParts('control').firstOrNull?.element;
+        final editor = part == null ? null : _editorIn(part);
+        final next = editor?.focusNode.hasFocus ?? false;
+        if (focused == next) return;
+        focused = next;
+        if (next) removeNumberGroups(editor!.controller, api.controller);
+        api.setFocused(next);
+      }
+
+      FocusManager.instance.addListener(focusChanged);
+      owner.onDispose(() => FocusManager.instance.removeListener(focusChanged));
     } else if (instance.api case RatingApi api) {
       api.bindFocusHandler(
         (score) => focusPart('radio', ratingFormValue(score)),

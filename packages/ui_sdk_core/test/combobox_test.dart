@@ -225,6 +225,7 @@ void main() {
       initial: ['a'],
       multiple: true,
       maxSelected: 3,
+      autoHighlight: false,
       selectAllLabel: 'All',
       groupSelectAllLabel: (name) => 'All in $name',
       onChange: (event) {
@@ -380,7 +381,14 @@ void main() {
           expect(changes, [c.query]);
         }
       }
-      final manual = AutocompleteController(rows, initial: 'Br');
+      final automatic = AutocompleteController(rows, initial: 'Br');
+      automatic.handleKey('ArrowDown');
+      expect(automatic.active, 'br');
+      final manual = AutocompleteController(
+        rows,
+        initial: 'Br',
+        autoHighlight: false,
+      );
       manual.handleKey('ArrowDown');
       expect(manual.active, isNull);
       manual.handleKey('ArrowDown');
@@ -1046,7 +1054,7 @@ void main() {
       for (final allowCustom in [true, false]) {
         final combo = ComboboxController(rows, allowCustomValue: allowCustom)
           ..edit(' cafe ');
-        expect(combo.active, isNull);
+        expect(combo.active, allowCustom ? isNull : 'coffee');
         expect(combo.handleKey('Enter'), true);
         expect(combo.selected, ['coffee']);
         expect(combo.query, 'Café');
@@ -1143,7 +1151,7 @@ void main() {
         autoHighlight: true,
       ),
     ]) {
-      model.setQuery(' Score ');
+      model.edit(' Score ');
       expect(model.visible.map((row) => row.value), expected);
       expect(model.active, 'd');
       model.handleKey('ArrowDown');

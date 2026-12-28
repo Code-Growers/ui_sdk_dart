@@ -181,4 +181,56 @@ void main() {
       expect(c.value, 1);
     });
   }
+
+  // Ports of upstream number-input-grouping.test.ts caret cases.
+  testClient('a focused field drops its group separators around the caret', (
+    tester,
+  ) async {
+    final c = NumberInputController(initial: 1234567, locale: 'en');
+    tester.pumpComponent(
+      SdkNumberInput(id: 'grouped', label: 'Amount', controller: c),
+    );
+    await pumpEventQueue();
+    final editor =
+        web.document.getElementById('grouped')! as web.HTMLInputElement;
+    Future<void> send(String type) async {
+      // An unfocused test window sends no focus events.
+      editor.dispatchEvent(web.FocusEvent(type));
+      await pumpEventQueue();
+    }
+
+    expect(editor.value, '1,234,567');
+    editor.setSelectionRange(5, 5);
+    editor.focus();
+    await send('focus');
+    expect(editor.value, '1234567');
+    expect(editor.selectionStart, 4);
+    c.key('ArrowUp');
+    await pumpEventQueue();
+    expect(editor.value, '1234568');
+    editor.blur();
+    await send('blur');
+    expect(editor.value, '1,234,568');
+    editor.select();
+    editor.focus();
+    await send('focus');
+    expect(editor.value, '1234568');
+    expect((editor.selectionStart, editor.selectionEnd), (0, 7));
+  });
+
+  testClient('a removed field leaves its controller ungrouped no longer', (
+    tester,
+  ) async {
+    await mount(tester);
+    c.setValue(1000);
+    await pumpEventQueue();
+    final editor = web.document.getElementById('qty')! as web.HTMLInputElement
+      ..focus();
+    editor.dispatchEvent(web.FocusEvent('focus'));
+    await pumpEventQueue();
+    expect(c.text, '1000');
+    view.setValue('gone');
+    await pumpEventQueue();
+    expect(c.text, '1,000');
+  });
 }

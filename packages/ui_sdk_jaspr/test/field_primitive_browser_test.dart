@@ -117,6 +117,81 @@ void main() {
     },
   );
 
+  // Ports of upstream field-popup-control.test.
+  final menu = SdkMenuController(const [MenuEntry('smile', 'Smile')]);
+  final popups = <String, Component Function(Component)>{
+    'popover': (child) => SdkPopover(
+      id: 'emoji',
+      controller: SdkPopoverController(initialOpen: true),
+      label: 'Emoji',
+      trigger: 'Add emoji',
+      content: (_) => child,
+    ),
+    'dialog': (child) => SdkDialog(
+      id: 'emoji',
+      controller: SdkDialogController(initialOpen: true),
+      title: 'Emoji',
+      trigger: 'Add emoji',
+      content: (_) => child,
+    ),
+    'menu': (child) => SdkMenu(
+      id: 'emoji',
+      label: 'Add emoji',
+      controller: menu,
+      itemBuilder: (_, _, _) => child,
+    ),
+  };
+  for (final MapEntry(key: name, value: popup) in popups.entries) {
+    testClient(
+      'a field names its own plain input, not one inside a $name, and keeps an error there',
+      (tester) async {
+        tester.pumpComponent(
+          SdkPrimitive(
+            definition: fieldPrimitive,
+            options: const SdkFieldOptions(
+              id: 'message',
+              name: 'message',
+              invalid: true,
+            ),
+            builder: (instance) => SdkDomPart(
+              slot: 'root',
+              tag: 'div',
+              id: 'root',
+              attributes: {
+                'data-described': ?instance.parts.control
+                    .resolve(null)
+                    .describedBy,
+              },
+              children: [
+                popup(
+                  Component.fragment([
+                    input(id: 'search'),
+                    SdkPrimitivePart(
+                      slot: 'error',
+                      properties: const {'id': 'short'},
+                      builder: (_) => p(id: 'short', [.text('Too short')]),
+                    ),
+                  ]),
+                ),
+                input(id: 'message'),
+              ],
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        if (name == 'menu') {
+          menu.show().ignore();
+          await pumpEventQueue();
+        }
+        web.Element el(String id) => web.document.getElementById(id)!;
+        expect(el('root').contains(el('search')), isTrue);
+        expect(el('search').getAttribute('name'), isNull);
+        expect(el('message').getAttribute('name'), 'message');
+        expect(el('root').getAttribute('data-described'), 'short');
+      },
+    );
+  }
+
   testClient('an authored field set disables nested primitives', (
     tester,
   ) async {

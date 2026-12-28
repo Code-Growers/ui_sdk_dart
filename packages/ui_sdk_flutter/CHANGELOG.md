@@ -1,3 +1,10 @@
+## 0.1.0-dev.22
+
+- **Breaking:** typing in a combobox or autocomplete highlights a match by default, so Enter chooses it instead of keeping the typed text. Set `autoHighlight: false` to keep the old behavior, like in a search field. A combobox with `allowCustomValue` highlights nothing unless you turn it on.
+- **Breaking:** `parseNumber` and number inputs take a group separator only where the locale writes one. In English, `12,5` now gives null instead of 125, and a number input with such text goes back to its last value.
+- A focused number input shows its value without group separators, and the caret stays at the same digit.
+- Includes the changes of `ui_sdk_core` 0.1.0-dev.24.
+
 ## 0.1.0-dev.21
 
 - `SdkVirtualList` places rows side by side when its `Virtualizer` has `lanes`. A list that scrolls sideways needs a height for it.

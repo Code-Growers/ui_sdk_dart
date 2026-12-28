@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:intl/intl.dart';
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -171,6 +172,92 @@ void main() {
       expect(isPartialNumber('1.5,', locale: 'en-US'), isFalse);
       expect(isPartialNumber('1,234.5', locale: 'en-US'), isTrue);
       expect(parseNumber('1 234,5', locale: 'fr-FR'), 1234.5);
+    });
+
+    test('reads a group separator only where the locale writes one', () {
+      double? read(String text, String locale) =>
+          parseNumber(text, locale: locale);
+      expect(read('1,234', 'en'), 1234);
+      expect(read('1234', 'en'), 1234);
+      expect(read('1,000.5', 'en'), 1000.5);
+      expect(read('12,345,678', 'en'), 12345678);
+      expect(read('-1,234', 'en'), -1234);
+      expect(read('1.234,5', 'de'), 1234.5);
+      expect(read('12,5', 'en'), isNull);
+      expect(read('1,00', 'en'), isNull);
+      expect(read('1,2,3', 'en'), isNull);
+      expect(read('1,0000', 'en'), isNull);
+      expect(read('1234,567', 'en'), isNull);
+      expect(read('12.5', 'de'), isNull);
+      expect(read('12 5', 'fr'), isNull);
+      expect(read('1 234 567', 'fr'), 1234567);
+    });
+
+    test("reads the locale's group sizes", () {
+      expect(parseNumber('1,00,000', locale: 'en-IN'), 100000);
+      expect(parseNumber('100,000', locale: 'en-IN'), isNull);
+      const percent = NumberInputFormat(style: NumberInputStyle.percent);
+      expect(
+        parseNumber(
+          formatNumber(1234, locale: 'bn', options: percent),
+          locale: 'bn',
+          options: percent,
+        ),
+        1234,
+      );
+    });
+
+    test("reads the group sizes of the app's own format", () {
+      final indian = NumberFormat('#,##,##0.##', 'en');
+      expect(parseNumber('1,00,000.5', format: indian), 100000.5);
+      expect(parseNumber('100,000', format: indian), isNull);
+      final plain = NumberFormat('0.##', 'en');
+      expect(parseNumber('1,000', format: plain), 1000);
+      expect(parseNumber('12,5', format: plain), isNull);
+    });
+
+    test('reads long text in linear time', () {
+      // Quadratic time takes seconds here, and linear time a few milliseconds.
+      final digits = '1' * 40000, spaces = ' ' * 40000;
+      for (final (text, locale) in [
+        ('${digits}x,123', 'en'),
+        ('${digits}x 123', 'fr'),
+        ('1,${digits}x', 'en'),
+        ('1${spaces}x${spaces}2', 'fr'),
+        ('1${',1' * 40000}x', 'en'),
+        ('1${' 1' * 40000}x', 'fr'),
+        ('$digits-x', 'en'),
+      ]) {
+        parseNumber('1', locale: locale);
+        final watch = Stopwatch()..start();
+        expect(parseNumber(text, locale: locale), isNull);
+        expect(isPartialNumber(text, locale: locale), isFalse);
+        expect(watch.elapsedMilliseconds, lessThan(1000), reason: locale);
+      }
+    });
+
+    test('counts digits written outside the basic plane as one each', () {
+      for (final locale in ['ff-Adlm', 'ccp']) {
+        expect(
+          parseNumber(formatNumber(1234.5, locale: locale), locale: locale),
+          1234.5,
+        );
+      }
+    });
+
+    test(
+      'reads a group separator the locale only writes in longer numbers',
+      () {
+        expect(parseNumber('1.000', locale: 'es'), 1000);
+        expect(parseNumber('1.000', locale: 'de'), 1000);
+      },
+    );
+
+    test("accepts a short last group while typing, until it can't grow", () {
+      expect(isPartialNumber('12,5', locale: 'en'), isTrue);
+      expect(isPartialNumber('1,00', locale: 'en'), isTrue);
+      expect(isPartialNumber('1,2,3', locale: 'en'), isFalse);
+      expect(isPartialNumber('1,2.5', locale: 'en'), isFalse);
     });
 
     test("reads the locale's separators", () {

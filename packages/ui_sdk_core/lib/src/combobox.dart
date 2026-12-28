@@ -31,7 +31,7 @@ abstract class SuggestionsController
   SuggestionsController(
     Iterable<SelectOption> options, {
     this.filter = SuggestionFilter.contains,
-    this.autoHighlight = false,
+    this.autoHighlight = true,
     this.loop = true,
     String? controlledQuery,
     bool initialOpen = false,
@@ -175,7 +175,11 @@ abstract class SuggestionsController
   final double Function(SelectOption, String)? score;
   final void Function(String? value, int index)? onHighlight;
   final SuggestionFilter filter;
-  final bool autoHighlight, disabled, readOnly;
+
+  /// Whether typing highlights a match, so Enter chooses it: the option whose
+  /// label is the text, or else the first one.
+  final bool autoHighlight;
+  final bool disabled, readOnly;
   final void Function(QueryChange<SuggestionReason>)? onQueryChange;
   final bool _controlsQuery;
   final _queryRequest = ChangeRequest();
@@ -316,9 +320,26 @@ abstract class SuggestionsController
 
   List<SelectOption> get listRows => visible;
 
-  String? get _typingHighlight => autoHighlight
-      ? visible.where((o) => !blocked(o)).firstOrNull?.value
-      : null;
+  // The text a person typed last. Text set from code highlights no match, so
+  // text counts as typed only while it's still this one.
+  String? _typedText;
+  bool get _queryTyped => _typedText != null && query == _typedText;
+  String _typedPart(String text) => text;
+
+  // Whether the owner hasn't answered the text a person typed yet.
+  bool _typingAsked = false;
+
+  /// The option whose label is the text, or else the first one that can be
+  /// chosen.
+  SelectOption? get _bestMatch {
+    final enabled = visible.where((o) => !blocked(o));
+    final text = foldText(filterQuery.trim());
+    return enabled.where((o) => foldText(o.label) == text).firstOrNull ??
+        enabled.firstOrNull;
+  }
+
+  String? get _typingHighlight =>
+      autoHighlight && _queryTyped ? _bestMatch?.value : null;
 
   void _settleHighlight({bool fresh = true}) {
     if (fresh || !visible.any((o) => !blocked(o) && o.value == active)) {
@@ -349,7 +370,13 @@ abstract class SuggestionsController
     final commit =
         reason == SuggestionReason.input && held != null && !composing;
     _composingFrom = composing ? held ?? _filterText : null;
+    final typed = _typedText;
+    if (reason == SuggestionReason.input) _typedText = _typedPart(text);
     if (text == _latestQuery.value && !commit) return true;
+    if (reason != SuggestionReason.input &&
+        reason != SuggestionReason.navigate) {
+      _typedText = null;
+    }
     _superseding = null;
     final accepted = _queryRequest.run(
       () {
@@ -363,7 +390,9 @@ abstract class SuggestionsController
         return !change.cancelled || commit && text == _query;
       },
       () {
-        if (_controlsQuery) _latestQuery.ask(text);
+        if (!_controlsQuery) return;
+        _latestQuery.ask(text);
+        _typingAsked = reason == SuggestionReason.input;
       },
     );
     // Text the owner set from inside onQueryChange replaces the typed text.
@@ -373,7 +402,10 @@ abstract class SuggestionsController
       _setQuery(next, SuggestionReason.imperative);
       return false;
     }
-    if (!accepted) _composingFrom = held;
+    if (!accepted) {
+      _composingFrom = held;
+      _typedText = typed;
+    }
     return accepted;
   }
 
@@ -384,19 +416,29 @@ abstract class SuggestionsController
     final hold =
         composing || _queryRequest.isRequesting && _composingFrom != null;
     _queryRequest.sync(() {
+      final before = (_filterText, _composingFrom);
+      final answersTyping = _typingAsked;
+      _typingAsked = false;
       _latestQuery.clear();
       _composingFrom = hold ? _composingFrom ?? _filterText : null;
       _query = _filterText = next;
       ownerTextChanged(next);
+      if (answersTyping) _typingAnswered();
       _source?.setQuery(_filterText, composing: _composingFrom != null);
       if (_composingFrom == null) {
-        _settleHighlight(fresh: this is! ComboboxController);
+        // An owner that passes the same text again leaves the highlight.
+        _settleHighlight(
+          fresh:
+              this is! ComboboxController &&
+              (answersTyping || before != (_filterText, null)),
+        );
       }
       notifyListeners();
     });
   }
 
   void ownerTextChanged(String next) {}
+  void _typingAnswered() {}
 
   bool edit(String text, {bool composing = false}) {
     if (disabled ||
@@ -776,6 +818,9 @@ class ComboboxCreateOption extends SelectOption {
 }
 
 class ComboboxController extends SuggestionsController {
+  /// Typing highlights a match, so Enter chooses it, unless [autoHighlight] is
+  /// false. With [allowCustomValue] it's off by default, so Enter keeps the
+  /// typed text. [autoHighlightMode] wins over [autoHighlight].
   ComboboxController(
     super.options, {
     Iterable<String> initial = const [],
@@ -792,7 +837,7 @@ class ComboboxController extends SuggestionsController {
     this.controlled = false,
     String? initialQuery,
     super.controlledQuery,
-    bool autoHighlight = false,
+    bool? autoHighlight,
     ComboboxAutoHighlight? autoHighlightMode,
     super.loop,
     super.initialOpen,
@@ -810,10 +855,9 @@ class ComboboxController extends SuggestionsController {
     this.onChange,
   }) : _mode =
            autoHighlightMode ??
-           (autoHighlight
+           (autoHighlight ?? !allowCustomValue
                ? ComboboxAutoHighlight.whileTyping
-               : ComboboxAutoHighlight.none),
-       super(autoHighlight: autoHighlight) {
+               : ComboboxAutoHighlight.none) {
     _selection = ListboxController(
       _knownOptions(initial),
       initial: initial,
@@ -855,8 +899,8 @@ class ComboboxController extends SuggestionsController {
     if (!autoHighlight) return null;
     final enabled = visible.where((option) => !blocked(option));
     if (filterQuery.isNotEmpty) {
-      return enabled.firstOrNull?.value ??
-          (!createPending ? createOption?.value : null);
+      if (_mode != ComboboxAutoHighlight.always && !_queryTyped) return null;
+      return _bestMatch?.value ?? (!createPending ? createOption?.value : null);
     }
     if (_mode == ComboboxAutoHighlight.whileTyping) return null;
     final selectedValues = selected.toSet();
@@ -874,7 +918,7 @@ class ComboboxController extends SuggestionsController {
   bool _preferOpeningHighlight(bool? last) =>
       _mode == ComboboxAutoHighlight.always ||
       (_mode == ComboboxAutoHighlight.selected && _typingHighlight != null) ||
-      (last != true && autoHighlight && filterQuery.isNotEmpty);
+      (last != true && _typingHighlight != null);
 
   @override
   void _settleHighlight({bool fresh = true}) {
@@ -888,7 +932,7 @@ class ComboboxController extends SuggestionsController {
     final target = _typingHighlight;
     if (target != null && (fresh || !kept || _automaticallyPlaced)) {
       _highlight(target, automatic: true);
-    } else if (!kept) {
+    } else if (!kept || _automaticallyPlaced) {
       _highlight(null);
     }
   }
@@ -1629,6 +1673,10 @@ class AutocompleteController extends SuggestionsController {
     if (request?.value != next) _requestedCompletion = null;
   }
 
+  // What the owner made of the typed text still counts as typed.
+  @override
+  void _typingAnswered() => _typedText = _typed;
+
   void syncValue(String next) => syncQuery(next);
   String _typed = '';
   ({String value, String prefix})? _requestedCompletion;
@@ -1649,9 +1697,15 @@ class AutocompleteController extends SuggestionsController {
         .firstOrNull;
   }
 
+  // A completion or an arrow key changes the text after the typed prefix.
+  @override
+  bool get _queryTyped => _typedText != null && _typed == _typedText;
+  @override
+  String _typedPart(String text) => _requestedCompletion?.prefix ?? text;
+
   @override
   String? get _typingHighlight {
-    if (filterQuery.isEmpty) return null;
+    if (filterQuery.isEmpty || !_queryTyped) return null;
     if (!inlineComplete) return super._typingHighlight;
     final rows = visible;
     return (_prefixMatch(filterQuery, rows) ??
@@ -1684,7 +1738,9 @@ class AutocompleteController extends SuggestionsController {
   String get _popupSearch => _typed;
   @override
   bool _preferOpeningHighlight(bool? last) =>
-      last == false && filterQuery.isNotEmpty;
+      last == false &&
+      filterQuery.isNotEmpty &&
+      (_typingHighlight != null || !autoHighlight && !inlineComplete);
 
   @override
   void dismiss({
@@ -1773,7 +1829,7 @@ class AutocompleteController extends SuggestionsController {
         !shift &&
         (key == 'ArrowRight' || key == 'End')) {
       _requestedCompletion = null;
-      _typed = _filterText = query;
+      _typed = _typedText = _filterText = query;
       _source?.setQuery(query);
       _highlight(_typingHighlight);
       notifyListeners();

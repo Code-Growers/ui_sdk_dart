@@ -1348,7 +1348,13 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     void name() {
       if (!owner.mounted || elements(owner, 'control').isNotEmpty) return;
       final root = elements(owner, 'root').firstOrNull?.el;
-      final named = root?.querySelector('input, select, textarea');
+      if (root == null) return;
+      final controls = root.querySelectorAll('input, select, textarea');
+      web.Element? named;
+      for (var i = 0; named == null && i < controls.length; i++) {
+        final control = controls.item(i)! as web.Element;
+        if (fieldReaches(root, control)) named = control;
+      }
       if (named == null) return;
       final own = named.getAttribute('name');
       if (own != null && (gave?.el != named || own != gave!.name)) return;
@@ -1542,9 +1548,44 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     });
     inheritLocale();
     owner.onOptions((_) => inheritLocale());
-    owner.onDispose(
-      () => web.document.removeEventListener('reset', reset, true.toJS),
-    );
+
+    web.HTMLInputElement? editor;
+    final focusIn = ((web.Event _) {
+      if (editor case final el?) {
+        focusNumberEditor(el, () => api.controller, () {
+          if (editor == el) api.setFocused(true);
+        });
+      }
+    }).toJS;
+    // Chrome blurs a focused field as it leaves the page, in the middle of a
+    // render. Report it once the render is done, unless focus came back.
+    final focusOut = ((web.Event _) {
+      scheduleMicrotask(() {
+        if (!owner.mounted || editor?.matches(':focus') == true) return;
+        api.setFocused(false);
+      });
+    }).toJS;
+    void bindEditor(web.HTMLInputElement? next) {
+      if (next == editor) return;
+      editor?.removeEventListener('focusin', focusIn);
+      editor?.removeEventListener('focusout', focusOut);
+      editor = next;
+      if (next == null) return;
+      next.addEventListener('focusin', focusIn);
+      next.addEventListener('focusout', focusOut);
+      if (next.matches(':focus')) focusIn.callAsFunction(null, web.Event(''));
+    }
+
+    void rendered() => context.binding.addPostFrameCallback(() {
+      if (mounted && owner.mounted) bindEditor(input('control'));
+    });
+    owner.addListener(rendered);
+    rendered();
+    owner.onDispose(() {
+      owner.removeListener(rendered);
+      bindEditor(null);
+      web.document.removeEventListener('reset', reset, true.toJS);
+    });
     _bindRenderedRoot();
   }
 

@@ -19,6 +19,7 @@ void main() {
       final reasons = <(bool, SuggestionReason)>[];
       final c = AutocompleteController(
         fruits,
+        autoHighlight: false,
         onOpenChange: (change) => reasons.add((change.value, change.reason)),
       );
       c.edit('ap', insertionAtEnd: true);
@@ -52,6 +53,74 @@ void main() {
     expect(c.isOpen, false);
     // Upstream leaves the native form submission alone (defaultPrevented is
     // false); Dart reports the key as handled when onSubmit is set. See GAP.
+  });
+
+  test('the first match is highlighted while typing by default', () {
+    final c = AutocompleteController(fruits)..edit('blu');
+    expect(c.active, 'Blueberry');
+  });
+
+  test(
+    'emptying the text drops the highlight, so Enter submits the empty text',
+    () {
+      final submitted = <String>[];
+      final c = AutocompleteController(fruits, onSubmit: submitted.add);
+      c.edit('ap');
+      expect(c.active, 'Apple');
+      c.edit('');
+      expect(c.active, isNull);
+      c.handleKey('Enter');
+      expect(submitted, ['']);
+    },
+  );
+
+  test('a suggestion that is the text wins over an earlier partial match', () {
+    final c = AutocompleteController(const [
+      SelectOption('js', 'JavaScript'),
+      SelectOption('java', 'Java'),
+    ])..edit('java');
+    expect(c.active, 'java');
+  });
+
+  test('text set from code highlights nothing', () {
+    final submitted = <String>[];
+    final c = AutocompleteController(
+      fruits,
+      initialOpen: true,
+      onSubmit: submitted.add,
+    );
+    c.setQuery('ap');
+    expect(c.active, isNull);
+    c.handleKey('Enter');
+    expect(submitted, ['ap']);
+  });
+
+  test('autoHighlight: false highlights nothing while typing', () {
+    final c = AutocompleteController(fruits, autoHighlight: false)..edit('blu');
+    expect(c.active, isNull);
+  });
+
+  test('an owner that passes the same text again keeps the highlight', () {
+    final c = AutocompleteController(fruits, controlledValue: '');
+    c.edit('ap');
+    c.syncValue('ap');
+    expect(c.active, 'Apple');
+    c.handleKey('ArrowDown');
+    expect(c.active, 'Apricot');
+    c.syncValue('ap');
+    expect(c.active, 'Apricot');
+  });
+
+  test('typed text that its owner changes or keeps highlights a match', () {
+    final c = AutocompleteController(fruits, controlledValue: '');
+    c.edit('ap');
+    c.syncValue('AP');
+    expect(c.active, 'Apple');
+    c.edit('AP1');
+    c.syncValue('AP');
+    expect(c.active, 'Apple');
+    c.syncValue('b');
+    expect(c.active, isNull);
   });
 
   test('Enter on a highlighted suggestion fills it in without submitting', () {

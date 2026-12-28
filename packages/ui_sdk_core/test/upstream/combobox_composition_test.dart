@@ -19,6 +19,19 @@ void main() {
     return (c: c, heard: heard);
   }
 
+  test(
+    'a composition that opens the list highlights nothing until it ends',
+    () {
+      final (:c, heard: _) = setup();
+      c.edit('z¨', composing: true);
+      expect(c.isOpen, true);
+      expect(c.active, isNull);
+      c.edit('東京', composing: true);
+      c.endComposition('東京');
+      expect(c.active, '東京');
+    },
+  );
+
   test('an input after the composition ends reports the text once', () {
     final (:c, :heard) = setup();
     c.edit('z¨', composing: true);

@@ -704,4 +704,51 @@ void main() {
     expect(c.value, 8);
     expect(commits, [10, 9, 8]);
   });
+
+  testWidgets('a focused field drops its group separators around the caret', (
+    tester,
+  ) async {
+    final c = NumberInputController(initial: 1234567);
+    var shown = true;
+    late StateSetter update;
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff333333),
+        builder: (_, _) => StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return shown
+                ? SdkNumberInput(label: 'Amount', controller: c)
+                : const SizedBox();
+          },
+        ),
+      ),
+    );
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    final editor = field.controller;
+    expect(editor.text, '1,234,567');
+    editor.selection = const TextSelection.collapsed(offset: 5);
+    field.focusNode.requestFocus();
+    await tester.pump();
+    expect(editor.text, '1234567');
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      expect(editor.selection.baseOffset, 4);
+    }
+    await tester.enterText(find.byType(EditableText), '12345670');
+    expect(c.value, 12345670);
+    field.focusNode.unfocus();
+    await tester.pump();
+    expect(editor.text, '12,345,670');
+
+    c.focus();
+    await tester.pump();
+    expect(editor.text, '12345670');
+    expect(
+      editor.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 8),
+    );
+    update(() => shown = false);
+    await tester.pumpAndSettle();
+    expect(c.text, '12,345,670');
+  });
 }

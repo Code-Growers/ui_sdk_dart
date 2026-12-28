@@ -88,7 +88,7 @@ class NumberInputController with ControllerNotifications {
     }
     _initial = _hasDefault ? defaultValue : initial;
     _value = initial ?? (controlled ? null : _initial);
-    _text = display(value);
+    _text = _shown(value);
   }
   final double min, max;
   late final double step, largeStep, smallStep;
@@ -127,7 +127,7 @@ class NumberInputController with ControllerNotifications {
       _configuredFractionDigits = format.maximumFractionDigits;
       _setPrecision();
     }
-    if (!_edited) _text = display(value);
+    if (!_edited) _text = _shown(value);
     notifyListeners();
   }
 
@@ -213,6 +213,44 @@ class NumberInputController with ControllerNotifications {
       locale: _displayLocale,
       options: formatOptions ?? const NumberInputFormat(),
       step: _displayStep,
+    );
+  }
+
+  bool _focused = false;
+
+  /// Shows the value without group separators while the editor has focus, so
+  /// typing or deleting a digit leaves none where the locale wouldn't write it.
+  /// Text being edited stays as it is. Renderers call this as focus moves.
+  void setFocused(bool focused) {
+    if (_focused == focused) return;
+    _focused = focused;
+    if (!_edited) _text = _shown(value);
+    notifyListeners();
+  }
+
+  String _shown(double? value) =>
+      _focused ? displayUngrouped(value) : display(value);
+
+  /// The text of [value] without group separators, as a focused editor shows it.
+  String displayUngrouped(double? value) {
+    final text = display(value);
+    if (value == null) return text;
+    if (_parseOptions case final options?
+        when options.runtimeType == NumberInputFormat) {
+      final parts = formatNumberToParts(
+        value,
+        locale: _displayLocale,
+        options: options,
+        step: _displayStep,
+      );
+      return parts.any((part) => part.type == 'group')
+          ? parts.where((p) => p.type != 'group').map((p) => p.value).join()
+          : text;
+    }
+    final group = RegExp.escape(format.symbols.GROUP_SEP);
+    return text.replaceAll(
+      RegExp('(?<=\\p{Nd})$group(?=\\p{Nd})', unicode: true),
+      '',
     );
   }
 
@@ -321,7 +359,7 @@ class NumberInputController with ControllerNotifications {
       _value = next;
       if (!_edited || parse(_text) != next) {
         _edited = false;
-        _text = display(next);
+        _text = _shown(next);
       }
       notifyListeners();
     });
@@ -338,7 +376,7 @@ class NumberInputController with ControllerNotifications {
       interaction: false,
     );
     _edited = false;
-    _text = display(value);
+    _text = _shown(value);
     notifyListeners();
     return changed;
   }
@@ -360,7 +398,7 @@ class NumberInputController with ControllerNotifications {
       NumberInputReason.reset,
       interaction: false,
     );
-    _text = display(value);
+    _text = _shown(value);
     notifyListeners();
     return changed;
   }
@@ -411,7 +449,7 @@ class NumberInputController with ControllerNotifications {
         }
       }
     }
-    _text = display(value);
+    _text = _shown(value);
     notifyListeners();
     _commit(controlled ? asked : value);
   }
@@ -445,7 +483,7 @@ class NumberInputController with ControllerNotifications {
       _formEvent(NumberFormEvent.input);
     }
     _edited = false;
-    _text = display(value);
+    _text = _shown(value);
     notifyListeners();
     return changed;
   }
@@ -469,7 +507,7 @@ class NumberInputController with ControllerNotifications {
       if (!bound.isFinite) return false;
       _change(bound, NumberInputReason.stepKey, interaction: true);
       _edited = false;
-      _text = display(value);
+      _text = _shown(value);
       notifyListeners();
       return true;
     }

@@ -8,6 +8,8 @@ final _minus = RegExp(r'[\u2212\u2012\u2013\ufe63\uff0d]');
 final _plus = RegExp(r'[\ufe62\uff0b]');
 final _width = RegExp(r'[\uff10-\uff19\uff0c\uff0e]');
 final _spaces = RegExp(r'[\s\u00a0\u202f]');
+final _spaceRuns = RegExp(r'(\d?)[\s\u00a0\u202f]+(?=(\d?))');
+final _digitRuns = RegExp(r'\p{Nd}+', unicode: true);
 final _complete = RegExp(r'^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$');
 final _partial = RegExp(r'^[+-]?\d*(?:\.\d*)?$');
 
@@ -19,6 +21,60 @@ String _symbols(String text) => text
       _width,
       (m) => String.fromCharCode(m[0]!.codeUnitAt(0) - 0xfee0),
     );
+
+/// Digits in the last group and in each one before it, 3 and 2 in en-IN.
+typedef _GroupSizes = ({int primary, int secondary});
+
+_GroupSizes? _groupSizesOf(Iterable<String> groups) {
+  final sizes = [for (final group in groups) group.runes.length];
+  return sizes.length > 2
+      ? (primary: sizes.last, secondary: sizes[sizes.length - 2])
+      : null;
+}
+
+final _formatGroupSizes = Expando<_GroupSizes>();
+
+_GroupSizes _formatSizes(NumberFormat format) => _formatGroupSizes[format] ??=
+    _groupSizesOf(
+      _digitRuns
+          .allMatches(
+            format.format(1234567890).split(format.symbols.DECIMAL_SEP)[0],
+          )
+          .map((match) => match[0]!),
+    ) ??
+    (primary: 3, secondary: 3);
+
+bool _isDigit(int unit) => unit >= 48 && unit <= 57;
+
+/// Whether the separators in [integer] are where the locale writes them. While
+/// typing, the last group can still be short, like "1,00" before "1,000".
+bool _groupedAsLocale(
+  String integer,
+  String separator,
+  _GroupSizes sizes, {
+  required bool lastGroupOpen,
+}) {
+  final groups = integer.split(separator);
+  if (groups.length == 1) return true;
+  // Counted from the end: a pattern would retry at every digit before it.
+  final first = groups.first;
+  var leading = 0;
+  while (leading < first.length &&
+      _isDigit(first.codeUnitAt(first.length - 1 - leading))) {
+    leading++;
+  }
+  final last = RegExp(r'^\d*').firstMatch(groups.last)![0]!.length;
+  return leading >= 1 &&
+      leading <= sizes.secondary &&
+      groups
+          .sublist(1, groups.length - 1)
+          .every(
+            (group) =>
+                group.length == sizes.secondary &&
+                !group.contains(RegExp(r'\D')),
+          ) &&
+      (lastGroupOpen ? last <= sizes.primary : last == sizes.primary);
+}
 
 class _OptionSymbols {
   _OptionSymbols(String? locale, NumberInputFormat options) {
@@ -79,6 +135,19 @@ class _OptionSymbols {
           ...separators,
         ].where((p) => p.type == type).firstOrNull?.value ??
         fallback;
+    // Group sizes can change with the style, like percents in bn.
+    groupSizes =
+        [options, decimalOptions]
+            .map(
+              (format) => _groupSizesOf(
+                formatNumberToParts(1234567890, locale: locale, options: format)
+                    .where((part) => part.type == 'integer')
+                    .map((part) => part.value),
+              ),
+            )
+            .nonNulls
+            .firstOrNull ??
+        (primary: 3, secondary: 3);
     group = separator('group', ',');
     decimal = separator('decimal', '.');
     for (var i = 0; i < 10; i++) {
@@ -89,6 +158,7 @@ class _OptionSymbols {
   final words = <String, String>{}, digits = <String, String>{};
   late final List<String> strip;
   late final String group, decimal;
+  late final _GroupSizes groupSizes;
 }
 
 final _optionSymbols = <(String, NumberInputFormat), _OptionSymbols>{};
@@ -160,15 +230,30 @@ String? _normalize(
   if (group == "'" || group == '’') {
     text = text.replaceAll(RegExp("['’]"), group);
   }
-  final decimalAt = text.indexOf(decimal);
-  if (group.isNotEmpty && group.trim().isNotEmpty) {
+  // Only a space between digits can group; others sit around currency signs.
+  text = group.isNotEmpty && group.trim().isEmpty
+      ? text.replaceAllMapped(
+          _spaceRuns,
+          (m) => m[1]!.isNotEmpty && m[2]!.isNotEmpty ? m[1]! + group : m[1]!,
+        )
+      : text.replaceAll(_spaces, '');
+  if (group.isNotEmpty) {
+    final decimalAt = text.indexOf(decimal);
     if (decimalAt >= 0 &&
         text.indexOf(group, decimalAt + decimal.length) >= 0) {
       return null;
     }
+    if (!_groupedAsLocale(
+      decimalAt < 0 ? text : text.substring(0, decimalAt),
+      group,
+      options?.groupSizes ?? _formatSizes(format),
+      lastGroupOpen: partial && decimalAt < 0,
+    )) {
+      return null;
+    }
     text = text.replaceAll(group, '');
   }
-  text = text.replaceAll(_spaces, '').replaceAll(decimal, '.');
+  text = text.replaceAll(decimal, '.');
   if (RegExp(r'^\d.*-$').hasMatch(text)) {
     text = '-${text.substring(0, text.length - 1)}';
   }

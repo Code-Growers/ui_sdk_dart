@@ -214,7 +214,20 @@ class NumberInputApi {
           stopEvents();
           stopController();
           owner.setFormDisabled(this, false);
+          // Listeners can't rebuild while the tree changes.
+          scheduleMicrotask(() {
+            if (!_context.mounted || !identical(owner, _controller)) {
+              owner.setFocused(false);
+            }
+          });
         };
+        if (_focused) {
+          scheduleMicrotask(() {
+            if (_context.mounted && identical(owner, _controller)) {
+              owner.setFocused(_focused);
+            }
+          });
+        }
       } else if (supplied == null) {
         if (options.value case final value?) controller.syncValue(value);
         controller.setDefault(options.defaultValue);
@@ -243,6 +256,7 @@ class NumberInputApi {
   void Function()? _focus;
   void Function(NumberFormEvent event)? _formEvent;
   String? _inheritedLocale;
+  bool _focused = false;
   Timer? _wheelTimer;
   final _presses = <int, RepeatPress>{};
   NumberScrubSession? _scrub;
@@ -279,6 +293,14 @@ class NumberInputApi {
 
   bool setValue(double? next) =>
       _context.mounted && !locked && controller.setValue(next);
+
+  /// The renderer reports when the text field gains and loses focus. A focused
+  /// field shows its value without group separators.
+  void setFocused(bool focused) {
+    if (!_context.mounted) return;
+    _focused = focused;
+    controller.setFocused(focused);
+  }
 
   /// Restores the default value when the owning form resets.
   bool reset() => _context.mounted && controller.reset();

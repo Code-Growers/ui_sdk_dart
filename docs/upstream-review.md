@@ -1,6 +1,6 @@
-# Upstream review through 02514dc
+# Upstream review through cd76faa
 
-The catalogue is now pinned at `02514dc`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...02514dc82fead05c05051201731a3f3bd7d1f53e)
+The catalogue is now pinned at `cd76faa`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...cd76faa793df87139be5474ddc0b8337d61fb25a)
 
 ## Covered in Dart
 
@@ -416,3 +416,20 @@ These already worked in Dart. Those marked with a star have a new regression tes
 - `1463f5db`*: a typed drawer takes a side passed later at once, also for its handle's arrow keys.
 
 No Dart counterpart: reading a trigger's type once per write (`b63b282d`), the toast list in the documentation (`756cf834`) and a sheet's settle animation that starts in the past (`049d2f7b`, no Jaspr animation gets a start time from script).
+
+## Upstream review through cd76faa
+
+This December 28, 2026 snapshot covers [5 commits on main](https://github.com/vercel-labs/ui/compare/02514dc82fead05c05051201731a3f3bd7d1f53e...cd76faa793df87139be5474ddc0b8337d61fb25a) after `02514dc`. Regenerating the catalogue and primitive schemas changed only the revision headers. The next commit, `6fa15f60`, adds shortcuts typed as sequences, like `g then i`. It changes how every shortcut is dispatched in both renderers, so this review stops before it.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `2a565172` | Typing in Combobox and Autocomplete highlights a match by default, so Enter chooses it. An option whose label is the text wins over an earlier partial match. Combobox keeps it off with `allowCustomValue`. Text that is set from code or emptied highlights nothing. This is breaking, and `autoHighlight: false` keeps the old behavior. |
+| `cd76faa7` | `parseNumber` and `isPartialNumber` take a group separator only where the locale writes one. A focused number input shows its value without separators, in the finished components and in authored parts of both renderers. |
+| `b9e0f50c` | An authored Jaspr field without a control part no longer gives its name to an input inside a menu, popover or dialog. The other parts of the commit already worked: a Dart field finds its control by id, and an error inside a popup belongs to its field. A new regression test covers both. |
+
+Known differences:
+
+- An arrow key that opens the list over text set from code highlights the first or last option in Dart. Upstream highlights nothing until the next arrow key.
+- An authored number field in another renderer reports its focus through `NumberInputApi.setFocused`.
+
+No Dart counterpart: a hydration that yields inside a React menu item (`38f46bf0`) and the upstream CI matrix (`dffb67fa`).

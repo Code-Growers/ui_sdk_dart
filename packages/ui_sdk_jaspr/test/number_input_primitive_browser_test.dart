@@ -207,4 +207,115 @@ void main() {
       expect(web.FormData(owner).get('amount') as String?, '1.5');
     },
   );
+
+  testClient('an authored focused field drops its group separators', (
+    tester,
+  ) async {
+    tester.pumpComponent(
+      SdkPrimitive(
+        definition: numberInputPrimitive,
+        options: const SdkNumberInputOptions.declarative(
+          defaultValue: 1234567,
+          locale: 'en',
+        ),
+        builder: (instance) => _number(instance.parts),
+      ),
+    );
+    await pumpEventQueue();
+    final control =
+        web.document.getElementById('control') as web.HTMLInputElement;
+    expect(control.value, '1,234,567');
+    control.setSelectionRange(5, 5);
+    control.focus();
+    // An unfocused test window sends no focus events.
+    control.dispatchEvent(web.FocusEvent('focusin'));
+    await pumpEventQueue();
+    expect(control.value, '1234567');
+    expect(control.selectionStart, 4);
+    control.blur();
+    control.dispatchEvent(web.FocusEvent('focusout'));
+    await pumpEventQueue();
+    expect(control.value, '1,234,567');
+  });
+
+  group('an authored focused field', () {
+    late NumberInputController controller;
+    late void Function(void Function()) update;
+    late bool shown;
+    late int builds;
+
+    Future<void> focus(ClientTester tester) async {
+      controller = NumberInputController(initial: 1234567, locale: 'en');
+      shown = true;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return SdkPrimitive(
+              definition: numberInputPrimitive,
+              options: SdkNumberInputOptions(controller: controller),
+              builder: (instance) {
+                builds++;
+                return SdkDomPart(
+                  slot: 'root',
+                  tag: 'div',
+                  children: [
+                    if (shown)
+                      SdkDomPart(
+                        slot: 'control',
+                        tag: 'input',
+                        id: 'control',
+                        attributes: {
+                          'type': 'text',
+                          'value': instance.parts.control.resolve(null).text,
+                        },
+                      ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final control =
+          web.document.getElementById('control') as web.HTMLInputElement;
+      control.focus();
+      // An unfocused test window sends no focus events.
+      control.dispatchEvent(web.FocusEvent('focusin'));
+      await pumpEventQueue();
+      expect(controller.text, '1234567');
+      builds = 0;
+    }
+
+    setUp(() => builds = 0);
+
+    testClient('stays as it is when focus comes back at once', (tester) async {
+      await focus(tester);
+      web.document
+          .getElementById('control')!
+          .dispatchEvent(web.FocusEvent('focusout'));
+      await pumpEventQueue();
+      expect(controller.text, '1234567');
+      expect(builds, 0);
+    });
+
+    testClient('unfocuses its controller when it is removed', (tester) async {
+      await focus(tester);
+      // Chrome sends focusout from inside the render that removes the field.
+      // The browser reports what a listener throws then to the window.
+      final errors = <String>[];
+      final report = ((web.ErrorEvent event) {
+        event.preventDefault();
+        errors.add(event.message);
+      }).toJS;
+      web.window.addEventListener('error', report);
+      addTearDown(() => web.window.removeEventListener('error', report));
+      update(() => shown = false);
+      await pumpEventQueue();
+      expect(errors, isEmpty);
+      expect(web.document.getElementById('control'), isNull);
+      expect(controller.text, '1,234,567');
+    });
+  });
 }

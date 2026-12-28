@@ -308,4 +308,30 @@ void main() {
       expect(c.active, 'Apex');
     },
   );
+
+  // Filtering a long list costs milliseconds, and it runs on each keystroke.
+  test('typing a letter filters the list once', () {
+    var scored = 0;
+    double score(SelectOption option, String query) {
+      scored++;
+      return option.label.toLowerCase().contains(query) ? 1 : 0;
+    }
+
+    final options = rows(['Backlog', 'Blocked', 'Banana', 'Apple']);
+    for (final c in <SuggestionsController>[
+      ComboboxController(options, score: score),
+      AutocompleteController(options, score: score),
+    ]) {
+      for (final (text, first) in [
+        ('b', 'Backlog'),
+        ('bl', 'Blocked'),
+        ('b', 'Backlog'),
+      ]) {
+        scored = 0;
+        c.edit(text);
+        expect(scored, options.length, reason: '${c.runtimeType} "$text"');
+        expect(c.active, first);
+      }
+    }
+  });
 }

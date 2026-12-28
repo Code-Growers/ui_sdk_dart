@@ -1,3 +1,7 @@
+## 0.1.0-dev.26
+
+- Typing in a combobox that highlights the first match filters its options once per letter instead of up to three times. Long lists respond faster.
+
 ## 0.1.0-dev.25
 
 - Shortcuts can be sequences, like `g then i`: press G, then I within a second. A shortcut on the keys a sequence starts with, like `g`, runs once the sequence can't follow anymore. `formatShortcut` shows a sequence as `G I`, and `ariaKeyshortcuts` leaves it out, so omit the attribute when it is empty.

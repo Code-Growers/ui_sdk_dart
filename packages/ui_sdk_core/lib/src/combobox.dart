@@ -499,7 +499,7 @@ abstract class SuggestionsController
     _openFromEdit = false;
     if (!fromEdit) _syncPopupFilter();
     if (_composingFrom != null) return;
-    if (_preferOpeningHighlight(last) || fromEdit) {
+    if (fromEdit || _preferOpeningHighlight(last)) {
       _settleHighlight();
     } else if (last != null) {
       final enabled = listRows.where((option) => !unreachable(option));
@@ -897,12 +897,12 @@ class ComboboxController extends SuggestionsController {
   @override
   String? get _typingHighlight {
     if (!autoHighlight) return null;
-    final enabled = visible.where((option) => !blocked(option));
     if (filterQuery.isNotEmpty) {
       if (_mode != ComboboxAutoHighlight.always && !_queryTyped) return null;
       return _bestMatch?.value ?? (!createPending ? createOption?.value : null);
     }
     if (_mode == ComboboxAutoHighlight.whileTyping) return null;
+    final enabled = visible.where((option) => !blocked(option));
     final selectedValues = selected.toSet();
     final chosen = enabled
         .where((option) => selectedValues.contains(option.value))
@@ -926,13 +926,14 @@ class ComboboxController extends SuggestionsController {
       _highlight(null);
       return;
     }
-    final kept =
+    // Each of these filters the whole list, so they run only when needed.
+    bool kept() =>
         active != null &&
         listRows.any((o) => o.value == active && !unreachable(o));
     final target = _typingHighlight;
-    if (target != null && (fresh || !kept || _automaticallyPlaced)) {
+    if (target != null && (fresh || _automaticallyPlaced || !kept())) {
       _highlight(target, automatic: true);
-    } else if (!kept || _automaticallyPlaced) {
+    } else if (_automaticallyPlaced || !kept()) {
       _highlight(null);
     }
   }

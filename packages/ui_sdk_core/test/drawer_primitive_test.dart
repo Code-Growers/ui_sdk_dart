@@ -54,4 +54,25 @@ void main() {
     expect(api.drawer.snap, full);
     expect(instance.parts.content.resolve(null).modal, isTrue);
   });
+
+  test('a side passed later moves the handle keys at once', () {
+    SdkDrawerOptions options(DrawerSide side) => SdkDrawerOptions.declarative(
+      id: 'sheet',
+      defaultOpen: true,
+      snapPoints: const [half, full],
+      side: side,
+    );
+    final instance = drawerPrimitive.create(options(DrawerSide.bottom));
+    addTearDown(instance.dispose);
+    final api = instance.api;
+    instance.updateOptions(options(DrawerSide.end));
+    expect((api.isOpen, api.drawer.side), (true, DrawerSide.end));
+    expect(api.drawer.physical(true), DrawerSide.left);
+    final handle = instance.parts.handle.resolve(null);
+    expect(handle.key('ArrowUp'), isFalse);
+    expect(handle.key('ArrowLeft'), isTrue);
+    expect(api.drawer.snap, full);
+    expect(handle.key('ArrowLeft', rtl: true), isTrue);
+    expect(api.drawer.snap, half);
+  });
 }

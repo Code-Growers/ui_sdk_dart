@@ -175,6 +175,22 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       el.indeterminate = api.mixed;
     }
 
+    web.Element? checkedRoot;
+    void checkRoot() {
+      if (!SdkDevtools.enabled || !owner.mounted) return;
+      final root = elements(owner, 'root').firstOrNull?.el;
+      if (root == null || root == checkedRoot) return;
+      checkedRoot = root;
+      if (root.localName != 'input') return;
+      final name = instance.definition.name;
+      SdkDevtools.warn(
+        "the root is an <input>, so it shows its own checked state, not the "
+        "$name's. Render a button or another element, and the hidden input "
+        'for forms in the `input` part.',
+        component: name,
+      );
+    }
+
     api.bindFocusHandler(() => elements(owner, 'root').firstOrNull?.el.focus());
     _checkRoots[api] = () =>
         owner.mounted ? elements(owner, 'root').firstOrNull?.el : null;
@@ -185,7 +201,10 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
         el?.dispatchEvent(web.Event(name, web.EventInit(bubbles: true)));
       }
     });
-    void changed() => context.binding.addPostFrameCallback(native);
+    void changed() => context.binding.addPostFrameCallback(() {
+      native();
+      checkRoot();
+    });
     owner.addListener(changed);
     changed();
 

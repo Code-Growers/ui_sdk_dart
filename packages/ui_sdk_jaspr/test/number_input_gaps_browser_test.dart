@@ -5,6 +5,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/src/controller_view.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 // Ports of upstream drag-session.test.ts held stepper cases on SdkNumberInput.
@@ -152,4 +153,32 @@ void main() {
       expect(commits, [(6, NumberInputReason.incrementPress)]);
     },
   );
+
+  for (final type in ['pointerup', 'pointercancel']) {
+    testClient('a held stepper stops at a $type that its parent stops', (
+      tester,
+    ) async {
+      await mount(tester);
+      final parent = web.document.getElementById('controls')!;
+      parent.addEventListener(
+        type,
+        ((web.Event event) => event.stopPropagation()).toJS,
+      );
+      send('pointerdown');
+      expect(c.value, 1);
+      parent.dispatchEvent(
+        web.PointerEvent(
+          type,
+          web.PointerEventInit(
+            pointerType: 'mouse',
+            pointerId: 1,
+            isPrimary: true,
+            bubbles: true,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      expect(c.value, 1);
+    });
+  }
 }

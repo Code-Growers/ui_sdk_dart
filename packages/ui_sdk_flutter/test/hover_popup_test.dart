@@ -292,4 +292,39 @@ void main() {
     expect(c.isOpen, isFalse);
     await mouse.removePointer();
   });
+
+  testWidgets(
+    "a press on a tooltip's trigger closes the popover open beneath it",
+    (tester) async {
+      final popover = PopoverController<void, void>();
+      final tip = TooltipController<void>(group: TooltipGroup());
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                SdkPopover(
+                  controller: popover,
+                  label: 'Filters',
+                  trigger: 'Filters',
+                  content: (_) => const Text('Content'),
+                ),
+                SdkTooltip(controller: tip, trigger: 'Save', message: 'Saves'),
+              ],
+            ),
+          ),
+        ),
+      );
+      popover.open();
+      await tester.pumpAndSettle();
+      tip.open();
+      await tester.pumpAndSettle();
+      expect((popover.isOpen, tip.isOpen), (true, true));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(popover.isOpen, isFalse);
+    },
+  );
 }

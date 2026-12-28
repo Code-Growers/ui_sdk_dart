@@ -1,3 +1,8 @@
+## 0.1.0-dev.21
+
+- `SdkVirtualList` places rows side by side when its `Virtualizer` has `lanes`. A list that scrolls sideways needs a height for it.
+- Includes the changes of `ui_sdk_core` 0.1.0-dev.23.
+
 ## 0.1.0-dev.20
 
 - When several toast regions share a shortcut, like the default F6, it moves focus to the region with the newest toast. In a region that has focus, it still goes back out.

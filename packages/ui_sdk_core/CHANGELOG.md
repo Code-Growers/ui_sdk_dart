@@ -1,3 +1,8 @@
+## 0.1.0-dev.23
+
+- Follow Vercel UI SDK at revision `02514dc`.
+- `Virtualizer` takes `lanes`, for masonry grids: each row goes in the lane that ends first and stays in it as rows measure. `laneOf` returns the lane of a row, and setting `lanes` later lays every row out again.
+
 ## 0.1.0-dev.22
 
 - Follow Vercel UI SDK at revision `4f2cdaf`.

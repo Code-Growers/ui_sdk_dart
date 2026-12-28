@@ -107,6 +107,21 @@ class _VirtualListState extends State<SdkVirtualList> {
     super.dispose();
   }
 
+  /// Puts [row] in its lane, a share of the space across the scroller.
+  Widget inLane(VirtualItem row, Widget child) {
+    if (c.lanes == 1) return child;
+    final share = 1 / c.lanes;
+    final at = c.laneOf(row.index) * 2 / (c.lanes - 1) - 1;
+    return FractionallySizedBox(
+      widthFactor: widget.horizontal ? null : share,
+      heightFactor: widget.horizontal ? share : null,
+      alignment: widget.horizontal
+          ? AlignmentDirectional(-1, at)
+          : AlignmentDirectional(at, -1),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) => measure());
@@ -149,6 +164,7 @@ class _VirtualListState extends State<SdkVirtualList> {
                           top: widget.horizontal
                               ? 0
                               : row.start + c.scrollMargin,
+                          bottom: widget.horizontal && c.lanes > 1 ? 0 : null,
                           child: SizeChangedLayoutNotifier(
                             child: Focus(
                               canRequestFocus: false,
@@ -160,10 +176,13 @@ class _VirtualListState extends State<SdkVirtualList> {
                                   c.focusKey(null);
                                 }
                               },
-                              child: IndexedSemantics(
-                                index: row.index,
-                                key: rows.putIfAbsent(row.key, GlobalKey.new),
-                                child: widget.itemBuilder(row),
+                              child: inLane(
+                                row,
+                                IndexedSemantics(
+                                  index: row.index,
+                                  key: rows.putIfAbsent(row.key, GlobalKey.new),
+                                  child: widget.itemBuilder(row),
+                                ),
                               ),
                             ),
                           ),

@@ -166,4 +166,81 @@ void main() {
       },
     );
   }
+
+  for (final (horizontal, rtl) in [
+    (false, false),
+    (false, true),
+    (true, false),
+  ]) {
+    testClient(
+      'rows sit side by side in lanes (horizontal=$horizontal, rtl=$rtl)',
+      (tester) async {
+        final v = Virtualizer(
+          keys: List.generate(200, (i) => 'row-$i'),
+          estimate: (_) => 40,
+          lanes: 3,
+        );
+        final style = web.document.createElement('style')
+          ..textContent = '#list { width: 300px; height: 300px }';
+        web.document.head!.appendChild(style);
+        addTearDown(() => style.remove());
+        tester.pumpComponent(
+          div(
+            attributes: {'dir': rtl ? 'rtl' : 'ltr'},
+            [
+              SdkVirtualList(
+                id: 'list',
+                label: 'Rows',
+                controller: v,
+                extent: 300,
+                horizontal: horizontal,
+                findable: (i) => 'Row $i',
+                itemBuilder: (r) => div(
+                  id: r.key,
+                  attributes: {
+                    'style': horizontal
+                        ? 'height:100%;width:${50 + r.index % 3 * 20}px'
+                        : 'height:${50 + r.index % 3 * 20}px',
+                  },
+                  [],
+                ),
+              ),
+            ],
+          ),
+        );
+        for (var i = 0; i < 20; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+        }
+        final list = web.document.getElementById('list')! as web.HTMLElement;
+        final box = list.getBoundingClientRect();
+        final across = (horizontal ? list.clientHeight : list.clientWidth) / 3;
+        web.DOMRect rect(int i) =>
+            web.document.getElementById('row-$i')!.getBoundingClientRect();
+        for (var i = 0; i < 3; i++) {
+          expect(v.laneOf(i), i);
+          final row = rect(i);
+          if (horizontal) {
+            expect(row.top - box.top, closeTo(i * across, 1));
+            expect(row.height, closeTo(across, 1));
+            expect(row.left - box.left, closeTo(0, 1));
+          } else {
+            expect(row.width, closeTo(across, 1));
+            expect(
+              rtl ? box.right - row.right : row.left - box.left,
+              closeTo(i * across, 1),
+            );
+            expect(row.top - box.top, closeTo(0, 1));
+          }
+        }
+        // The next row goes under the shortest one.
+        expect(v.laneOf(3), 0);
+        final first = rect(0), next = rect(3);
+        expect(
+          horizontal ? next.left - first.right : next.top - first.bottom,
+          closeTo(0, 1),
+        );
+        v.dispose();
+      },
+    );
+  }
 }

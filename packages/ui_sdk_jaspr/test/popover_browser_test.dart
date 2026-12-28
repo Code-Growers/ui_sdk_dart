@@ -1165,4 +1165,120 @@ void main() {
       expect(web.document.activeElement, trigger);
     },
   );
+
+  for (final (name, controller) in [
+    ('tooltip', TooltipController<void>.new),
+    ('hover card', HoverCardController<void>.new),
+  ]) {
+    testClient(
+      'a press on the trigger of a $name closes the popups open beneath it',
+      (tester) async {
+        final popover = PopoverController<void, String>();
+        final menu = SdkMenuController([const MenuEntry('a', 'A')]);
+        final hint = controller();
+        tester.pumpComponent(
+          div([
+            SdkPopover<void, String>(
+              id: 'beneath',
+              trigger: 'Filters',
+              label: 'Filters',
+              controller: popover,
+              content: (_) => .text('Content'),
+            ),
+            SdkMenu(
+              id: 'menu',
+              label: 'Menu',
+              modality: MenuModality.nonmodal,
+              controller: menu,
+            ),
+            if (hint case final TooltipController<void> tip)
+              SdkTooltip<void>(
+                id: 'hint',
+                trigger: 'Save',
+                message: 'Saves the page',
+                controller: tip,
+              )
+            else if (hint case final HoverCardController<void> card)
+              SdkHoverCard<void>(
+                id: 'hint',
+                trigger: 'Save',
+                href: '#save',
+                controller: card,
+                content: (_) => .text('Saves the page'),
+              ),
+          ]),
+        );
+        await pumpEventQueue();
+        void press(String id) => web.document
+            .getElementById(id)!
+            .dispatchEvent(
+              web.PointerEvent(
+                'pointerdown',
+                web.PointerEventInit(
+                  bubbles: true,
+                  cancelable: true,
+                  isPrimary: true,
+                  pointerType: 'mouse',
+                ),
+              ),
+            );
+        popover.open();
+        await pumpEventQueue();
+        hint.open();
+        await pumpEventQueue();
+        expect((popover.isOpen, hint.isOpen), (true, true));
+        press('hint');
+        await pumpEventQueue();
+        expect(popover.isOpen, isTrue, reason: 'A press inside the $name.');
+        press('hint-trigger');
+        await pumpEventQueue();
+        expect(popover.isOpen, isFalse);
+
+        menu.setOpen(true);
+        hint.open();
+        await pumpEventQueue();
+        expect((menu.open, hint.isOpen), (true, true));
+        press('hint-trigger');
+        await pumpEventQueue();
+        expect(menu.open, isFalse);
+      },
+    );
+  }
+
+  testClient("a press on a tooltip's own trigger keeps its popover open", (
+    tester,
+  ) async {
+    final popover = PopoverController<void, String>();
+    final tip = TooltipController<void>();
+    tester.pumpComponent(
+      div([
+        SdkPopover<void, String>(
+          id: 'beneath',
+          trigger: 'Filters',
+          label: 'Filters',
+          controller: popover,
+          content: (_) => .text('Content'),
+        ),
+        SdkTooltip<void>(
+          id: 'hint',
+          trigger: '',
+          message: 'Filters the list',
+          externalTrigger: 'beneath-trigger',
+          controller: tip,
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    popover.open();
+    await pumpEventQueue();
+    tip.open();
+    await pumpEventQueue();
+    web.document
+        .getElementById('beneath-trigger')!
+        .dispatchEvent(
+          web.PointerEvent('pointerdown', web.PointerEventInit(bubbles: true)),
+        );
+    await pumpEventQueue();
+    expect(popover.isOpen, isTrue);
+  });
 }

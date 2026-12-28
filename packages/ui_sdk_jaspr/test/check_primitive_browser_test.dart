@@ -165,4 +165,39 @@ void main() {
       expect(terms.value, CheckState.mixed);
     },
   );
+
+  testClient(
+    "a checkbox or switch rendered as an <input> warns, and a button doesn't",
+    (tester) async {
+      final warnings = <String>[];
+      SdkDevtools.output = warnings.add;
+      addTearDown(() => SdkDevtools.output = null);
+      Component root(String tag) => SdkDomPart(
+        slot: 'root',
+        tag: tag,
+        attributes: const {'aria-label': 'Terms'},
+      );
+      Component checkbox(String tag) => SdkPrimitive(
+        definition: checkboxPrimitive,
+        options: SdkCheckboxOptions(controller: CheckboxController()),
+        builder: (_) => root(tag),
+      );
+      tester.pumpComponent(
+        div([
+          checkbox('input'),
+          SdkPrimitive(
+            definition: switchPrimitive,
+            options: SdkSwitchOptions(controller: SwitchController()),
+            builder: (_) => root('input'),
+          ),
+          checkbox('button'),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(warnings.where((message) => message.contains('<input>')), [
+        contains("not the checkbox's"),
+        contains("not the switch's"),
+      ]);
+    },
+  );
 }

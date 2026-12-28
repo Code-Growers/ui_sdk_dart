@@ -1,6 +1,6 @@
-# Upstream review through 4f2cdaf
+# Upstream review through 02514dc
 
-The catalogue is now pinned at `4f2cdaf`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...4f2cdaf3f49269d88ef98f05ed3e6a10c6364e0a)
+The catalogue is now pinned at `02514dc`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...02514dc82fead05c05051201731a3f3bd7d1f53e)
 
 ## Covered in Dart
 
@@ -397,3 +397,22 @@ Known differences:
 - `9df194ea`: Jaspr rows have no separate text pieces for find in page, so a match scrolls to its row and not sideways within it.
 
 No Dart counterpart: readonly array types (`70b02304`), documentation tables (`4f2c7ecd`), the React placing of content (`c4e05e74`), content that renders into a detached node (`0c615fd8`), the chevron in `web.css` (`322cdfd6`) and sheet code that loads later (`4f2cdaf3`).
+
+## Upstream review through 02514dc
+
+This December 27, 2026 snapshot covers [10 commits on main](https://github.com/vercel-labs/ui/compare/4f2cdaf3f49269d88ef98f05ed3e6a10c6364e0a...02514dc82fead05c05051201731a3f3bd7d1f53e) after `4f2cdaf`. Regenerating the catalogue and primitive schemas changed only the revision headers. The next commit, `2a565172`, changes what Enter does by default in Combobox and Autocomplete and is breaking upstream, so this review stops before it.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `4e59fac4` | `Virtualizer` takes `lanes` for masonry grids, and `SdkVirtualList` in both renderers places the rows side by side. The lane of a row comes from `laneOf`, not from the item, so code that builds or matches a `VirtualItem` keeps working. Setting `lanes` lays every row out again. |
+| `a82472a4` | A press on the trigger of an open Jaspr tooltip or hover card closes the popover beneath it. Jaspr menus and Flutter popovers already closed, each with a new regression test. |
+| `02514dc8` | `bindHold` and the step buttons of a Jaspr Number Input hear their release before a handler in the page can stop it. Flutter pointers have no such handlers. |
+| `9ba19166` | In development, a typed checkbox or switch in Jaspr warns when its root renders as an `<input>`. |
+
+These already worked in Dart. Those marked with a star have a new regression test.
+
+- `3edfd961`*: a Jaspr navigation menu viewport that changes size reports no ResizeObserver loop, because nothing observes the viewport itself.
+- `838e15b9`: a Jaspr modal dialog makes the page inert in the task that shows it, so no Tab comes in between.
+- `1463f5db`*: a typed drawer takes a side passed later at once, also for its handle's arrow keys.
+
+No Dart counterpart: reading a trigger's type once per write (`b63b282d`), the toast list in the documentation (`756cf834`) and a sheet's settle animation that starts in the past (`049d2f7b`, no Jaspr animation gets a start time from script).

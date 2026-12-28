@@ -8,6 +8,7 @@ library;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
@@ -244,6 +245,76 @@ void main() {
       await pumpEventQueue();
       expect(nested.value, isNull);
       expect(c.value, isNull);
+    },
+  );
+
+  testClient(
+    'switching panels resizes the viewport without a ResizeObserver loop',
+    (tester) async {
+      final style = web.document.createElement('style')
+        ..textContent =
+            '#nav-viewport { width: var(--viewport-width); height: var(--viewport-height) }'
+            '#nav-a-panel, #nav-b-panel { width: max-content }';
+      web.document.head!.appendChild(style);
+      addTearDown(() => style.remove());
+      final errors = <String>[];
+      final listener = ((web.Event event) {
+        errors.add((event as web.ErrorEvent).message);
+        event.stopImmediatePropagation();
+      }).toJS;
+      web.window.addEventListener('error', listener, true.toJS);
+      addTearDown(
+        () => web.window.removeEventListener('error', listener, true.toJS),
+      );
+      final c = NavigationMenuController(const [
+        NavigationItem('a', 'Products'),
+        NavigationItem('b', 'Resources'),
+      ], openOnHover: false);
+      tester.pumpComponent(
+        div([
+          div(id: 'navigation-target', []),
+          SdkNavigationMenu(
+            id: 'nav',
+            label: 'Site',
+            controller: c,
+            container: '#navigation-target',
+            sharedViewport: true,
+            panelContent: (id) => div(
+              id: 'size-$id',
+              attributes: {
+                'style': id == 'a'
+                    ? 'width:320px;height:180px'
+                    : 'width:200px;height:90px',
+              },
+              [],
+            ),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final viewport = web.document.getElementById('nav-viewport')!;
+      Future<void> frames() async {
+        for (var i = 0; i < 6; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+        }
+      }
+
+      for (final (id, width) in [('a', 320), ('b', 200), ('a', 320)]) {
+        web.document
+            .getElementById('nav-$id')!
+            .dispatchEvent(
+              web.MouseEvent('click', web.MouseEventInit(bubbles: true)),
+            );
+        await frames();
+        expect(viewport.getBoundingClientRect().width, closeTo(width, 1));
+      }
+      // Content that grows while its panel stays open.
+      web.document
+          .getElementById('size-a')!
+          .setAttribute('style', 'width:360px;height:220px');
+      await frames();
+      expect(viewport.getBoundingClientRect().width, closeTo(360, 1));
+      expect(errors, isEmpty);
     },
   );
 }

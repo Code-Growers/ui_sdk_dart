@@ -179,4 +179,81 @@ void main() {
       );
     });
   }
+
+  for (final (axis, direction) in [
+    (Axis.vertical, TextDirection.ltr),
+    (Axis.vertical, TextDirection.rtl),
+    (Axis.horizontal, TextDirection.ltr),
+  ]) {
+    testWidgets('rows sit side by side in lanes ($axis, $direction)', (
+      tester,
+    ) async {
+      final horizontal = axis == Axis.horizontal;
+      final c = Virtualizer(
+        keys: List.generate(200, (i) => 'row-$i'),
+        estimate: (_) => 40,
+        lanes: 3,
+      );
+      final taps = <int>[];
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: direction,
+          child: Center(
+            child: SizedBox(
+              width: 300,
+              height: 300,
+              child: SdkVirtualList(
+                controller: c,
+                label: 'Rows',
+                extent: 300,
+                horizontal: horizontal,
+                itemBuilder: (r) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => taps.add(r.index),
+                  child: SizedBox(
+                    width: horizontal ? 50 + r.index % 3 * 20 : null,
+                    height: horizontal ? null : 50 + r.index % 3 * 20,
+                    child: Text(r.key),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final list = tester.getRect(find.byType(SdkVirtualList));
+      Rect rect(int i) => tester.getRect(
+        find.ancestor(
+          of: find.text('row-$i'),
+          matching: find.byType(IndexedSemantics),
+        ),
+      );
+      for (var i = 0; i < 3; i++) {
+        expect(c.laneOf(i), i);
+        final row = rect(i);
+        if (horizontal) {
+          expect((row.left, row.height), (list.left, 100));
+          expect(row.top, closeTo(list.top + i * 100, .01));
+        } else {
+          expect((row.top, row.width), (list.top, 100));
+          expect(
+            direction == TextDirection.ltr
+                ? row.left - list.left
+                : list.right - row.right,
+            closeTo(i * 100, .01),
+          );
+        }
+        await tester.tapAt(row.center);
+      }
+      expect(taps, [0, 1, 2]);
+      // The next row goes under the shortest one.
+      expect(c.laneOf(3), 0);
+      expect(
+        horizontal ? rect(3).left : rect(3).top,
+        horizontal ? rect(0).right : rect(0).bottom,
+      );
+      c.dispose();
+    });
+  }
 }

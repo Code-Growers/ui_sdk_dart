@@ -1,3 +1,11 @@
+## 0.1.0-dev.25
+
+- `SdkVirtualList` places rows side by side when its `Virtualizer` has `lanes`. A list that scrolls sideways needs a height for it.
+- A press on the trigger of an open tooltip or hover card closes a popover open beneath it, as it does when nothing is showing.
+- A held step button of a number input stops when its pointer lifts or the browser cancels it, also inside a parent that stops `pointerup` or `pointercancel`. So does a press on `bindHold`.
+- In development, a typed checkbox or switch warns when its root renders as an `<input>`, which can't show its checked state.
+- Includes the changes of `ui_sdk_core` 0.1.0-dev.23.
+
 ## 0.1.0-dev.24
 
 - While a modal is open inside a dialog, only the text of that dialog's title stays live to name it. Links, buttons and other controls in the title can't be used until the modal closes, by a person or by an agent.

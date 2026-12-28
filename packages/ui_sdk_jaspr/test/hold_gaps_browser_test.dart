@@ -167,4 +167,23 @@ void main() {
       expect(clicks, 1);
     },
   );
+
+  for (final type in ['pointerup', 'pointercancel']) {
+    testClient(
+      'a $type that a handler in the page stops still ends the press',
+      (tester) async {
+        await setup(tester);
+        el.addEventListener(
+          type,
+          ((web.Event event) => event.stopPropagation()).toJS,
+        );
+        el.dispatchEvent(pointer('pointerdown'));
+        await pastDelay();
+        expect(holds, [1]);
+        el.dispatchEvent(pointer(type));
+        expect(ends.single.cancelled, type == 'pointercancel');
+        expect(el.hasAttribute('data-holding'), false);
+      },
+    );
+  }
 }

@@ -235,6 +235,16 @@ class _VirtualListState extends State<SdkVirtualList> {
     }
   }
 
+  /// Where [item] sits across the scroller: in its lane, or all of it.
+  String across(VirtualItem item) {
+    final horizontal = component.horizontal, lanes = c.lanes;
+    if (lanes == 1) return horizontal ? 'top:0' : 'left:0;right:0';
+    final start = 'calc(${c.laneOf(item.index)} * 100% / $lanes)';
+    return horizontal
+        ? 'top:$start;height:calc(100% / $lanes)'
+        : 'inset-inline-start:$start;width:calc(100% / $lanes)';
+  }
+
   Component row(VirtualItem item) {
     final w = component;
     return div(
@@ -246,8 +256,8 @@ class _VirtualListState extends State<SdkVirtualList> {
         'data-virtual-key': item.key,
         if (item.found) 'data-found': '',
         'style': w.horizontal
-            ? 'position:absolute;inset-inline-start:${item.start + c.scrollMargin}px;top:0;width:max-content'
-            : 'position:absolute;top:${item.start + c.scrollMargin}px;left:0;right:0',
+            ? 'position:absolute;inset-inline-start:${item.start + c.scrollMargin}px;${across(item)};width:max-content'
+            : 'position:absolute;top:${item.start + c.scrollMargin}px;${across(item)}',
       },
       [w.itemBuilder(item)],
     );
@@ -266,8 +276,8 @@ class _VirtualListState extends State<SdkVirtualList> {
         'style': found == null
             ? 'position:absolute'
             : w.horizontal
-            ? 'position:absolute;opacity:0;pointer-events:none;inset-inline-start:${found.start + c.scrollMargin}px;top:0;width:${found.size}px'
-            : 'position:absolute;opacity:0;pointer-events:none;top:${found.start + c.scrollMargin}px;height:${found.size}px;left:0;right:0',
+            ? 'position:absolute;opacity:0;pointer-events:none;inset-inline-start:${found.start + c.scrollMargin}px;${across(found)};width:${found.size}px'
+            : 'position:absolute;opacity:0;pointer-events:none;top:${found.start + c.scrollMargin}px;height:${found.size}px;${across(found)}',
       },
       events: {
         'beforematch': (_) {
@@ -343,7 +353,10 @@ class _VirtualListState extends State<SdkVirtualList> {
         div(
           attributes: {
             'data-virtual-space': '',
-            'style': 'position:relative;$axis:${c.size + c.scrollMargin}px',
+            // Lanes that lie across a sideways list share its height.
+            'style':
+                'position:relative;$axis:${c.size + c.scrollMargin}px'
+                '${w.horizontal && c.lanes > 1 ? ";height:100%" : ""}',
           },
           [
             if (w.findable case final text?)

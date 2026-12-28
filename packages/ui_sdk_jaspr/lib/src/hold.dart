@@ -140,6 +140,7 @@ void Function() bindHold(
         }).toJS,
         group,
       );
+      // Heard in capture, before a handler in the page can stop the release.
       for (final type in ['pointerup', 'pointercancel']) {
         listen(
           doc,
@@ -150,6 +151,7 @@ void Function() bindHold(
             }
           }).toJS,
           group,
+          capture: true,
         );
       }
       if (input != HoldInput.mouse) {

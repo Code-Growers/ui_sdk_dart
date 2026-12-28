@@ -369,10 +369,25 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }
   }
 
-  bool get top =>
+  bool get top => _openPopovers.lastOrNull == this && usable;
+  bool get usable =>
       c.isOpen &&
-      _openPopovers.lastOrNull == this &&
       (modal ? modalLayer.top : DialogLayer.allowsInteraction(authoredAnchor));
+
+  /// Whether a press on [target] reaches this popover. A tooltip or hover card
+  /// above it holds only presses on its own content, not those on its trigger.
+  bool hearsPress(web.EventTarget? target) {
+    for (final above in _openPopovers.reversed) {
+      if (above == this) return usable;
+      if (above is! _PopoverState ||
+          above.c is! HoverPopupController ||
+          target != null && above.panel?.contains(target as web.Node) == true) {
+        return false;
+      }
+    }
+    return false;
+  }
+
   bool inside(web.EventTarget? target) =>
       target != null &&
       (panel?.contains(target as web.Node) == true ||
@@ -795,7 +810,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         pressedScrollbar(event)) {
       return;
     }
-    if (top &&
+    if (hearsPress(target) &&
         !inside(target) &&
         !(target != null &&
             target.isA<web.Element>() &&

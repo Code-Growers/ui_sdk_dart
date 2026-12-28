@@ -61,8 +61,8 @@ class RepeatButtonPointer {
       _stale = null;
       _down = null;
       doc.removeEventListener('pointermove', move);
-      doc.removeEventListener('pointerup', release);
-      doc.removeEventListener('pointercancel', release);
+      doc.removeEventListener('pointerup', release, true.toJS);
+      doc.removeEventListener('pointercancel', release, true.toJS);
       doc.removeEventListener('keydown', key, true.toJS);
       if (touch) doc.removeEventListener('contextmenu', menu);
       el.removeEventListener('blur', blur);
@@ -131,8 +131,9 @@ class RepeatButtonPointer {
     };
     _down = down;
     doc.addEventListener('pointermove', move);
-    doc.addEventListener('pointerup', release);
-    doc.addEventListener('pointercancel', release);
+    // Heard in capture, before a handler in the page can stop the release.
+    doc.addEventListener('pointerup', release, true.toJS);
+    doc.addEventListener('pointercancel', release, true.toJS);
     doc.addEventListener('keydown', key, true.toJS);
     if (touch) doc.addEventListener('contextmenu', menu);
     el.addEventListener('blur', blur);

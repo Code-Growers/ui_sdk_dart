@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'change_source.dart';
 import 'controller.dart';
 import 'primitive.dart' show PrimitivePartBinder;
@@ -33,11 +35,33 @@ const _names = {
   'pageup': 'PageUp',
   'pagedown': 'PageDown',
 };
-Iterable<String> _alternatives(String keys) =>
-    keys.split(RegExp(r'\s+')).where((key) => key.isNotEmpty);
 
-String ariaKeyshortcuts(String shortcut, {required bool apple}) =>
-    _alternatives(shortcut).map((keys) => _ariaKeys(keys, apple)).join(' ');
+// A space separates shortcuts, except around `then`, which joins the steps of
+// a sequence: `g then i mod+i` is the sequence `g then i` or `mod+i`.
+List<String> _alternatives(String keys) {
+  final shortcuts = <String>[];
+  var joins = false;
+  for (final token in keys.split(RegExp(r'\s+')).where((k) => k.isNotEmpty)) {
+    if (shortcuts.isNotEmpty && (joins || token == 'then')) {
+      shortcuts.last += ' $token';
+      joins = token == 'then';
+    } else {
+      shortcuts.add(token);
+      joins = false;
+    }
+  }
+  return shortcuts;
+}
+
+List<String> _stepsOf(String shortcut) => shortcut.split(' then ');
+
+/// The `aria-keyshortcuts` value of [shortcut]: `mod+k` is `Meta+K` on Apple
+/// platforms and `Control+K` elsewhere. A sequence, like `g then i`, has no
+/// such form, so it is left out. Omit the attribute when this is empty.
+String ariaKeyshortcuts(String shortcut, {required bool apple}) => [
+  for (final keys in _alternatives(shortcut))
+    if (_stepsOf(keys).length == 1) _ariaKeys(keys, apple),
+].join(' ');
 
 String _ariaKeys(String shortcut, bool apple) => shortcut
     .split('+')
@@ -50,9 +74,17 @@ String _ariaKeys(String shortcut, bool apple) => shortcut
     })
     .join('+');
 
+/// What to show next to an item: `⌘K` on Apple platforms, `Ctrl+K` elsewhere.
+/// Of several shortcuts it shows the first. A sequence shows its steps with a
+/// space between: `G I` for `g then i`.
 String formatShortcut(String shortcut, {required bool apple}) {
   final first = _alternatives(shortcut).firstOrNull;
   if (first == null) return '';
+  final hint = _stepsOf(first).map((step) => _formatKeys(step, apple));
+  return '\u2066${hint.join(' ')}\u2069';
+}
+
+String _formatKeys(String keys, bool apple) {
   const glyphs = {
     'Meta': '⌘',
     'Control': '⌃',
@@ -82,7 +114,7 @@ String formatShortcut(String shortcut, {required bool apple}) {
     'ArrowLeft': 'Left',
     'ArrowRight': 'Right',
   };
-  final parts = _ariaKeys(first, apple).split('+');
+  final parts = _ariaKeys(keys, apple).split('+');
   if (apple) {
     const modifiers = ['Control', 'Alt', 'Shift', 'Meta'];
     parts.replaceRange(0, parts.length, [
@@ -92,10 +124,9 @@ String formatShortcut(String shortcut, {required bool apple}) {
       ...parts.where((part) => !modifiers.contains(part)),
     ]);
   }
-  final hint = parts
+  return parts
       .map((p) => (apple ? glyphs : names)[p] ?? p)
       .join(apple ? '' : '+');
-  return '\u2066$hint\u2069';
 }
 
 class ShortcutPress extends ActionInput {
@@ -122,6 +153,7 @@ class ShortcutPress extends ActionInput {
 /// by physical key when the layout types another character, like Option+N on
 /// a Mac, as does punctuation held with Option or Shift, like Option+, on a
 /// Mac. A symbol matches whether or not the layout needs Shift to type it.
+/// A sequence, like `g then i`, never matches a single press.
 bool matchesShortcut(
   ShortcutPress press,
   String shortcut, {
@@ -183,6 +215,93 @@ bool _matchesPunctuation(ShortcutPress press, String key) {
   return press.key == physical.$2 || !_printableAscii.hasMatch(press.key);
 }
 
+// Whether a press, after the earlier ones, types the first [count] steps.
+bool _matchesSteps(
+  ShortcutPress press,
+  List<String> steps,
+  List<ShortcutPress> earlier,
+  bool apple,
+  int count,
+) {
+  final before = count - 1;
+  if (earlier.length < before) return false;
+  for (var step = 0; step < before; step++) {
+    final typed = earlier[earlier.length - before + step];
+    if (!_matchesKeys(typed, steps[step], apple)) return false;
+  }
+  return _matchesKeys(press, steps[before], apple);
+}
+
+// Which of a shortcut's keys a press matches: `mod+y` of `mod+shift+z mod+y`.
+// A sequence matches on its last step, when [earlier] holds the presses of the
+// steps before it. The longest wins, so `g then i` of `i g then i` does.
+String? _matchedShortcut(
+  ShortcutPress press,
+  String shortcut,
+  bool apple,
+  List<ShortcutPress> earlier,
+) {
+  String? found;
+  var length = 0;
+  for (final keys in _alternatives(shortcut)) {
+    final steps = _stepsOf(keys);
+    if (steps.length > length &&
+        _matchesSteps(press, steps, earlier, apple, steps.length)) {
+      found = keys;
+      length = steps.length;
+    }
+  }
+  return found;
+}
+
+// Which of a shortcut's sequences a press, after [earlier], types the start of
+// without finishing it, as its step [least] or later.
+String? _startedSequence(
+  ShortcutPress press,
+  String shortcut,
+  bool apple,
+  List<ShortcutPress> earlier,
+  int least,
+) {
+  for (final keys in _alternatives(shortcut)) {
+    final steps = _stepsOf(keys);
+    for (var count = steps.length - 1; count >= least; count--) {
+      if (_matchesSteps(press, steps, earlier, apple, count)) return keys;
+    }
+  }
+  return null;
+}
+
+// Whether a shortcut holds Command, Control or Option, so it can't be typing.
+// A sequence does when each of its steps does.
+bool _hasCommandModifier(String keys) => _stepsOf(keys).every(
+  (step) => _ariaKeys(
+    step,
+    true,
+  ).split('+').any(const {'Meta', 'Control', 'Alt'}.contains),
+);
+
+final _modifierKeys = {
+  for (final side in ['', 'Left', 'Right']) ...{
+    'Shift$side',
+    'Control$side',
+    'Alt$side',
+    'Meta$side',
+  },
+  'AltGraph',
+  'AltGr',
+  'CapsLock',
+  'Fn',
+  'FnLock',
+  'NumLock',
+  'ScrollLock',
+};
+
+// A press that can type a step of a sequence: not a held key repeating, and
+// not a modifier or lock key alone, like Shift on its way to `?`.
+bool _typesStep(ShortcutPress press) =>
+    !press.repeat && !_modifierKeys.contains(press.key);
+
 class ShortcutBinding {
   ShortcutBinding(
     this.keys,
@@ -193,6 +312,11 @@ class ShortcutBinding {
     this.repeat = false,
     this.when,
   });
+
+  /// Keys like `mod+k`. Several shortcuts for one action go in one string with
+  /// a space between, like `mod+shift+z mod+y`; hints show the first. A
+  /// sequence joins its steps with `then`, like `g then i`, each pressed
+  /// within a second of the one before.
   final String keys;
   final void Function() handler;
   final String? scope, description;
@@ -201,6 +325,266 @@ class ShortcutBinding {
   final bool? allowInInput;
   final bool repeat;
   final bool Function()? when;
+
+  // Tells a binding that replaced a held one from an older one.
+  int _id = 0;
+  static int _lastId = 0;
+}
+
+/// A registry whose shortcuts may take a press while [available] allows it.
+typedef ShortcutCandidate = ({
+  SdkShortcutRegistry registry,
+  bool Function()? available,
+});
+
+typedef _Found = ({
+  ShortcutCandidate candidate,
+  ShortcutBinding binding,
+  String matched,
+  int steps,
+});
+
+// A shortcut that waits while a sequence that starts with its keys may follow.
+class _Held {
+  _Held(this.found, this.press, this.before, this.source, this.apple);
+  final _Found found;
+  final ShortcutPress press;
+  List<ShortcutPress> before;
+  final ChangeSource source;
+  final bool apple;
+}
+
+/// Sends presses to the shortcuts of one or more registries and follows the
+/// sequences typed across them, like `g then i`. A shortcut on keys that a
+/// sequence starts with, like `g`, waits until the sequence can't follow.
+/// Renderers keep one for the registries that share their key presses.
+class ShortcutDispatcher {
+  /// How long a sequence waits for its next step.
+  static const sequenceTimeout = Duration(seconds: 1);
+
+  // The presses of a sequence typed so far, and the shortcuts held back while
+  // a longer one may still follow, oldest first.
+  var _earlier = <ShortcutPress>[];
+  var _held = <_Held>[];
+  Timer? _timeout;
+  Object? _lastEvent;
+  var _lastTaken = false;
+
+  bool _runnable(ShortcutBinding binding, SdkShortcutRegistry registry) =>
+      (binding.scope == null || registry._scopes.contains(binding.scope)) &&
+      (binding.when?.call() ?? true);
+
+  bool _allowed(ShortcutPress press, ShortcutBinding binding, String keys) =>
+      !press.inInput || (binding.allowInInput ?? _hasCommandModifier(keys));
+
+  _Found? _find(
+    ShortcutPress press,
+    Iterable<ShortcutCandidate> candidates,
+    bool apple,
+  ) {
+    if (press.composing) return null;
+    _Found? best;
+    for (final candidate in candidates) {
+      bool? available;
+      for (final binding in candidate.registry._bindings.toList().reversed) {
+        final matched = _matchedShortcut(press, binding.keys, apple, _earlier);
+        if (matched == null) continue;
+        // The longest sequence wins, then the newest binding.
+        final steps = _stepsOf(matched).length;
+        if (best != null && steps <= best.steps ||
+            !_allowed(press, binding, matched) ||
+            !_runnable(binding, candidate.registry)) {
+          continue;
+        }
+        if (!(available ??= candidate.available?.call() ?? true)) break;
+        best = (
+          candidate: candidate,
+          binding: binding,
+          matched: matched,
+          steps: steps,
+        );
+      }
+    }
+    return press.repeat && best?.binding.repeat == false ? null : best;
+  }
+
+  // Whether a press types the start of a sequence that may run, without
+  // finishing it, as its step [least] or later.
+  bool _starts(
+    ShortcutPress press,
+    Iterable<ShortcutCandidate> candidates,
+    bool apple, [
+    int least = 1,
+  ]) {
+    if (press.composing) return false;
+    for (final candidate in candidates) {
+      for (final binding in candidate.registry._bindings.toList().reversed) {
+        final started = _startedSequence(
+          press,
+          binding.keys,
+          apple,
+          _earlier,
+          least,
+        );
+        if (started == null ||
+            !_allowed(press, binding, started) ||
+            !_runnable(binding, candidate.registry)) {
+          continue;
+        }
+        if (candidate.available?.call() ?? true) return true;
+        break;
+      }
+    }
+    return false;
+  }
+
+  /// Whether one of [candidates] would take this press, by running a shortcut
+  /// or as a step held with Command, Control or Option.
+  bool claims(
+    ShortcutPress press,
+    Iterable<ShortcutCandidate> candidates, {
+    required bool apple,
+  }) =>
+      _find(press, candidates, apple) != null ||
+      _typesStep(press) &&
+          (press.control || press.meta || press.alt) &&
+          _starts(press, candidates, apple);
+
+  /// Offers a press to [candidates], the first of which wins a tie. Returns
+  /// whether one took it. An event that comes a second time gets the same
+  /// answer and runs nothing.
+  bool dispatch(
+    ShortcutPress press,
+    Iterable<ShortcutCandidate> candidates, {
+    required bool apple,
+    ChangeSource source = ChangeSource.keyboard,
+  }) {
+    if (press.event != null && press.event == _lastEvent) return _lastTaken;
+    _lastEvent = press.event;
+    _lastTaken = false;
+    return _lastTaken = _dispatch(
+      press,
+      candidates,
+      apple,
+      currentChangeSource == ChangeSource.agent ? ChangeSource.agent : source,
+    );
+  }
+
+  bool _dispatch(
+    ShortcutPress press,
+    Iterable<ShortcutCandidate> candidates,
+    bool apple,
+    ChangeSource source,
+  ) {
+    final step = _typesStep(press);
+    var found = _find(press, candidates, apple);
+    // A held shortcut runs once the next press doesn't go on from it, even
+    // when that press starts or finishes a sequence that began after it.
+    if (step && _held.isNotEmpty) {
+      final steps = found?.steps ?? 0;
+      final left = [
+        for (final held in _held)
+          if (steps < _stepsFrom(held) &&
+              !_starts(press, candidates, apple, _stepsFrom(held)))
+            held,
+      ];
+      // What it typed goes with it, so a later press can't use it again.
+      if (left.isNotEmpty) {
+        final cut = left.last.before.length + 1;
+        _held = _held.sublist(left.length);
+        for (final held in _held) {
+          held.before = held.before.skip(cut).toList();
+        }
+        _earlier = _earlier.skip(cut).toList();
+        _run(left);
+        found = _find(press, candidates, apple);
+      }
+    }
+    if (found == null) {
+      if (step && _starts(press, candidates, apple)) {
+        _follow(press);
+        // A step held with a modifier is the platform's too, like Control+K.
+        return press.control || press.meta || press.alt;
+      }
+      if (step) _end();
+      return false;
+    }
+    final from = found.steps;
+    // `g` waits while `g then i` may follow, and so does `g then i` while
+    // `g then i then x` may.
+    if (step && _starts(press, candidates, apple, from)) {
+      // A longer sequence takes the place of the shortcuts it began with.
+      _held.removeWhere((held) => from >= _stepsFrom(held));
+      _held.add(_Held(found, press, [..._earlier], source, apple));
+      _follow(press);
+      return true;
+    }
+    _end();
+    found.candidate.registry._handle(found.binding, press, source);
+    return true;
+  }
+
+  /// Tells the shortcuts that a press went elsewhere, like to a control that
+  /// handles it itself. It ends the sequence typed so far, and a shortcut that
+  /// waited for a longer one runs.
+  void interrupt(ShortcutPress press) {
+    if (press.event != null && press.event == _lastEvent) return;
+    _lastEvent = press.event;
+    _lastTaken = false;
+    if (_typesStep(press)) _runHeld();
+  }
+
+  // How many steps a sequence that ends at the next press needs to have begun
+  // at or before a held shortcut's first press, so it goes on from it.
+  int _stepsFrom(_Held held) =>
+      _earlier.length - held.before.length + held.found.steps;
+
+  void _follow(ShortcutPress press) {
+    _timeout?.cancel();
+    _earlier.add(press);
+    _timeout = Timer(sequenceTimeout, _runHeld);
+  }
+
+  void _end() {
+    _timeout?.cancel();
+    _earlier = [];
+    _held = [];
+  }
+
+  void _runHeld() {
+    final waiting = _held;
+    _end();
+    _run(waiting);
+  }
+
+  void _run(List<_Held> waiting) {
+    for (final held in waiting) {
+      final binding = _heldBinding(held);
+      final (:registry, :available) = held.found.candidate;
+      if (binding != null &&
+          _runnable(binding, registry) &&
+          (available?.call() ?? true)) {
+        registry._handle(binding, held.press, held.source);
+      }
+    }
+  }
+
+  // A binding that replaced the held one, like after a rebuild, runs in its
+  // place. One that only left doesn't.
+  ShortcutBinding? _heldBinding(_Held held) {
+    final (:candidate, :binding, :matched, steps: _) = held.found;
+    final bindings = candidate.registry._bindings;
+    if (bindings.contains(binding)) return binding;
+    ShortcutBinding? found;
+    for (final next in bindings) {
+      if (next._id > (found ?? binding)._id &&
+          _matchedShortcut(held.press, next.keys, held.apple, held.before) ==
+              matched) {
+        found = next;
+      }
+    }
+    return found;
+  }
 }
 
 class SdkShortcutRegistry {
@@ -215,7 +599,11 @@ class SdkShortcutRegistry {
       if (binding.when != null) return true;
       Set<String> normalized(String keys) => {
         for (final one in _alternatives(keys))
-          (_ariaKeys(one, true).split('+')..sort()).join('+'),
+          _stepsOf(one)
+              .map(
+                (step) => (_ariaKeys(step, true).split('+')..sort()).join('+'),
+              )
+              .join(' then '),
       };
       final keys = normalized(binding.keys);
       if (_bindings.any(
@@ -230,6 +618,7 @@ class SdkShortcutRegistry {
       }
       return true;
     }());
+    binding._id = ++ShortcutBinding._lastId;
     _bindings.add(binding);
     return () => _bindings.remove(binding);
   }
@@ -248,46 +637,51 @@ class SdkShortcutRegistry {
         (b.when?.call() ?? true),
   );
 
+  // Follows the sequences typed into this registry on its own.
+  late final _dispatcher = ShortcutDispatcher();
+
   /// The eligible binding that would receive this press in the current scope.
+  /// A sequence receives its last step, once the ones before it are typed.
   ShortcutBinding? match(
     ShortcutPress press, {
     required bool apple,
     bool Function()? available,
   }) {
-    if (press.composing) return null;
-    for (final binding in _bindings.toList().reversed) {
-      if (binding.scope != null && !_scopes.contains(binding.scope)) continue;
-      if (!press.allowedInInput(binding.allowInInput)) continue;
-      if (matchesShortcut(press, binding.keys, apple: apple) &&
-          (binding.when?.call() ?? true)) {
-        if (press.repeat && !binding.repeat || available?.call() == false) {
-          return null;
-        }
-        return binding;
-      }
-    }
-    return null;
+    return _dispatcher._find(press, [
+      (registry: this, available: available),
+    ], apple)?.binding;
   }
 
+  /// Runs the shortcut that [press] matches and returns whether one took the
+  /// press. A shortcut that a longer sequence starts with takes it at once and
+  /// runs later, when the sequence can't follow anymore.
   bool dispatch(
     ShortcutPress press, {
     required bool apple,
     bool Function()? available,
     ChangeSource source = ChangeSource.keyboard,
-  }) {
-    final binding = match(press, apple: apple, available: available);
-    if (binding == null) return false;
+  }) => _dispatcher.dispatch(
+    press,
+    [(registry: this, available: available)],
+    apple: apple,
+    source: source,
+  );
+
+  /// Tells the registry that a press went elsewhere, which ends a sequence.
+  void interrupt(ShortcutPress press) => _dispatcher.interrupt(press);
+
+  void _handle(
+    ShortcutBinding binding,
+    ShortcutPress press,
+    ChangeSource source,
+  ) {
     final previous = _currentPress;
     _currentPress = press;
     try {
-      withChangeSource(
-        currentChangeSource == ChangeSource.agent ? ChangeSource.agent : source,
-        binding.handler,
-      );
+      withChangeSource(source, binding.handler);
     } finally {
       _currentPress = previous;
     }
-    return true;
   }
 }
 

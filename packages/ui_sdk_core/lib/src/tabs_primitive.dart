@@ -227,6 +227,30 @@ class TabsApi {
     if (_context.mounted) _focus = focus;
   }
 
+  void Function(String value)? _follow;
+  String? _following;
+
+  /// The renderer clicks the tab with this value when it is a link, so a
+  /// router sees the navigation.
+  void bindFollowHandler(void Function(String value) follow) {
+    if (_context.mounted) _follow = follow;
+  }
+
+  // An agent follows a link tab once its change went through: a refused one
+  // clicks nothing.
+  bool _agentSelect(String next) {
+    if (!setValue(next)) return false;
+    if (currentChangeSource == ChangeSource.agent) {
+      _following = next;
+      try {
+        _follow?.call(next);
+      } finally {
+        _following = null;
+      }
+    }
+    return true;
+  }
+
   bool Function(String value)? _hiddenItem;
   String? Function(String value)? _itemMark;
 
@@ -465,7 +489,9 @@ class TabsApi {
     press: ([_]) =>
         _context.mounted &&
         isEnabled(item) &&
-        setValue(item, reason: TabChangeReason.itemPress),
+        // The link's own click, while an agent's change follows it.
+        (_following == item ||
+            setValue(item, reason: TabChangeReason.itemPress)),
     navigate: (key, {rtl = false}) => _navigate(item, key, rtl: rtl),
     didFocus: () {
       if (_context.mounted && _synced) controller.didFocus(item);
@@ -516,7 +542,8 @@ class TabsApi {
       if (args.length != 1 || args.single is! String) return false;
       final item = AgentItem.resolve(_choices(), args.single as String);
       if (item == null || item.disabled) return false;
-      return value == item.value || setValue(item.value) && value == item.value;
+      return value == item.value ||
+          _agentSelect(item.value) && value == item.value;
     },
   };
 }
@@ -537,7 +564,7 @@ final tabsPrimitive =
           !(currentChangeSource == ChangeSource.agent &&
               api._isPrivate(value)) &&
           api.isEnabled(value) &&
-          api.setValue(value),
+          api._agentSelect(value),
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),
       agentStepConfirms: (api, step) => api._stepConfirms(step),

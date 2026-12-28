@@ -1,6 +1,6 @@
-# Upstream review through cd76faa
+# Upstream review through 80d26d9
 
-The catalogue is now pinned at `cd76faa`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...cd76faa793df87139be5474ddc0b8337d61fb25a)
+The catalogue is now pinned at `80d26d9`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...80d26d9d109a6694fcc28cace045644d6eb91e00)
 
 ## Covered in Dart
 
@@ -433,3 +433,28 @@ Known differences:
 - An authored number field in another renderer reports its focus through `NumberInputApi.setFocused`.
 
 No Dart counterpart: a hydration that yields inside a React menu item (`38f46bf0`) and the upstream CI matrix (`dffb67fa`).
+
+## Upstream review through 80d26d9
+
+This December 28, 2026 snapshot covers [7 commits on main](https://github.com/vercel-labs/ui/compare/cd76faa793df87139be5474ddc0b8337d61fb25a...80d26d9d109a6694fcc28cace045644d6eb91e00) after `cd76faa`. Regenerating the catalogue and primitive schemas changed only the revision headers.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `6fa15f60` | A shortcut can be a sequence, like `g then i`, wherever both renderers take one. Each step comes within a second of the one before. A shortcut on the keys a sequence starts with waits until the sequence can't follow. Triggers, menus and commands on a page share the steps typed so far. A sequence has no `aria-keyshortcuts` form, so that attribute leaves it out. |
+| `8513b731` | A `tabindex` in the `attributes` of a Jaspr `SdkButton` or `SdkToggle` that renders another element stays. A toggle in a toggle group or toolbar keeps the one its group gives it. |
+| `ab61cabf` | An agent's step waits while a modal in Flutter opens, so it can't write to a text input that the modal is about to cover. If the modal doesn't show within five seconds, the step is refused. Jaspr already covered the page before the next step, with a new regression test. |
+| `8e8df403` | A dragged item moves past another once its leading edge passes that item's middle, wherever it was grabbed, in both renderers. Items that still glide to their new place don't send it back until the pointer turns. |
+| `80d26d9d` | An agent that selects a link tab in Jaspr also follows its link, once the change went through. Flutter tabs aren't links. |
+
+These already worked in Dart, each with a new regression test.
+
+- `2db8b193`: a native checkbox or radio in a Jaspr sheet takes the first tap on iOS.
+- `5e55b508`: `Virtualizer` asks for no scroll when a measured row has its estimated size.
+
+Known differences:
+
+- The shortcut of a toast region takes single presses only.
+- A Flutter `SdkShortcutHost` follows the sequences of its own registry, apart from those of triggers, menus and commands.
+- An agent's look behind closed tabs opens them without following a link.
+- In Flutter only a text input counts as covered by a modal, so only its steps wait for one.
+- A tree that is reordered goes by the pointer, as before.

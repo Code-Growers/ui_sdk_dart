@@ -135,6 +135,7 @@ class _PickerState extends State<SdkDatePicker> {
         });
       }
       sheetActive = popupPresentsAsSheet(context, widget.presentation);
+      if (sheetActive) noteModalOpening();
       completeDisclosure(true);
     } else {
       final hadFocus = popup.hasFocus;

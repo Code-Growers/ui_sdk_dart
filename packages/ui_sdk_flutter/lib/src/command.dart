@@ -12,8 +12,7 @@ import 'shortcuts.dart'
         appleShortcuts,
         registerTriggerShortcut,
         shortcutLayerActive,
-        dispatchEditorShortcut,
-        dispatchShortcut;
+        dispatchEditorShortcut;
 
 /// A searchable list of commands, as in a command palette.
 class SdkCommand extends StatefulWidget {
@@ -125,10 +124,8 @@ class _Command extends State<SdkCommand> {
     super.initState();
     unregisterCommands = c.registerShortcuts(shortcuts);
     unregisterKeyboard = registerTriggerShortcut(
-      (event) =>
-          event is KeyDownEvent &&
-          shortcutLayerActive(context) &&
-          dispatchShortcut(shortcuts, event),
+      shortcuts,
+      available: () => mounted && shortcutLayerActive(context),
     );
     c.addListener(sync);
   }

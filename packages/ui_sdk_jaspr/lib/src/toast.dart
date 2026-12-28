@@ -616,11 +616,7 @@ class _Region extends State<SdkToastRegion> {
         if (toasts.isNotEmpty) ...{
           'role': 'region',
           'aria-label': w.label,
-          if (w.shortcut != null)
-            'aria-keyshortcuts': ariaKeyshortcuts(
-              w.shortcut!,
-              apple: appleShortcuts,
-            ),
+          ...ariaShortcutAttributes(w.shortcut),
         },
         if (w.expanded || region.expanded) 'data-expanded': '',
       },

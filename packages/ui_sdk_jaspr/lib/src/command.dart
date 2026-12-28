@@ -1,7 +1,12 @@
 import 'input_event.dart';
 import 'hidden_options.dart';
 import 'list_option_reveal.dart';
-import 'shortcuts.dart' show SdkShortcutHost, appleShortcuts, hasPageShortcut;
+import 'shortcuts.dart'
+    show
+        SdkShortcutHost,
+        appleShortcuts,
+        ariaShortcutAttributes,
+        hasPageShortcut;
 import 'list_results_status.dart';
 
 import 'package:jaspr/dom.dart';
@@ -121,8 +126,7 @@ class SdkCommand extends StatefulComponent {
           'aria-disabled': (i.disabled || c.pending(i.value)).toString(),
           if (c.pending(i.value)) 'aria-busy': 'true',
           if (c.error(i.value) != null) 'data-error': '',
-          if (i.shortcut case final keys? when keys.isNotEmpty)
-            'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
+          ...ariaShortcutAttributes(i.shortcut),
         },
         events: {
           'pointermove': (event) {

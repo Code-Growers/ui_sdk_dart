@@ -55,9 +55,26 @@ bool behindModal(BuildContext owner) {
   return false;
 }
 
+final _openingModals = <Object>{};
+
+/// Notes that a modal popup opened, which covers the page only once the next
+/// frame shows it and moves focus into it.
+void noteModalOpening() {
+  final opening = Object();
+  _openingModals.add(opening);
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => _openingModals.remove(opening),
+  );
+}
+
+/// Whether a modal popup opened that the next frame shows. An app that draws
+/// no frames, like one in the background, doesn't wait for it.
+bool modalIsOpening() =>
+    _openingModals.isNotEmpty && WidgetsBinding.instance.framesEnabled;
+
 /// Runs the keyboard shortcuts registered in an [SdkShortcutRegistry] for the
 /// widgets below it.
-class SdkShortcutHost extends StatelessWidget {
+class SdkShortcutHost extends StatefulWidget {
   const SdkShortcutHost({
     super.key,
     required this.registry,
@@ -66,17 +83,47 @@ class SdkShortcutHost extends StatelessWidget {
   final SdkShortcutRegistry registry;
   final Widget child;
   @override
+  State<SdkShortcutHost> createState() => _ShortcutHost();
+}
+
+class _ShortcutHost extends State<SdkShortcutHost> {
+  // A press that hasn't bubbled up to this host, like one a focused control
+  // handled. It ends a sequence typed so far, as any other key does.
+  ShortcutPress? missed;
+
+  bool hear(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      if (missed case final press?) widget.registry.interrupt(press);
+      missed = shortcutPress(event);
+    }
+    return false;
+  }
+
+  bool available() => mounted && shortcutLayerActive(context);
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(hear);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(hear);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Focus(
     canRequestFocus: false,
     onKeyEvent: (_, event) {
-      if (!shortcutLayerActive(context) || event is KeyUpEvent) {
-        return KeyEventResult.ignored;
-      }
-      return dispatchShortcut(registry, event)
+      if (!available() || event is KeyUpEvent) return KeyEventResult.ignored;
+      if (identical(missed?.event, event)) missed = null;
+      return dispatchShortcut(widget.registry, event, available: available)
           ? KeyEventResult.handled
           : KeyEventResult.ignored;
     },
-    child: child,
+    child: widget.child,
   );
 }
 
@@ -88,7 +135,10 @@ bool dispatchShortcut(
   KeyEvent event, {
   bool Function()? available,
 }) {
-  if (_handledShortcuts[event] == true) return true;
+  if (_handledShortcuts[event] == true) {
+    registry.interrupt(shortcutPress(event));
+    return true;
+  }
   if (!registry.dispatch(
     shortcutPress(event),
     apple: appleShortcuts,
@@ -145,7 +195,10 @@ ShortcutPress shortcutPress(KeyEvent event) {
   );
 }
 
-final _globalHandlers = <bool Function(KeyEvent)>[];
+// Triggers, menus and commands hear keys wherever focus is, and share the
+// sequences typed.
+final _globalShortcuts = <ShortcutCandidate>[];
+final _globalDispatcher = ShortcutDispatcher();
 
 /// Gives an editor's modified Enter to an eligible shortcut before submitting.
 bool dispatchEditorShortcut(BuildContext context, KeyEvent event) {
@@ -154,7 +207,11 @@ bool dispatchEditorShortcut(BuildContext context, KeyEvent event) {
   context.visitAncestorElements((element) {
     final widget = element.widget;
     if (widget is SdkShortcutHost && shortcutLayerActive(element)) {
-      handled = dispatchShortcut(widget.registry, event);
+      handled = dispatchShortcut(
+        widget.registry,
+        event,
+        available: () => element.mounted && shortcutLayerActive(element),
+      );
     }
     return !handled;
   });
@@ -163,27 +220,38 @@ bool dispatchEditorShortcut(BuildContext context, KeyEvent event) {
 
 bool _dispatchGlobal(KeyEvent event) {
   if (_handledShortcuts[event] == true) return true;
+  if (event is KeyUpEvent) return false;
+  final press = shortcutPress(event);
   if (event.logicalKey == LogicalKeyboardKey.escape &&
       EscapeOwner.ownsFocus()) {
+    _globalDispatcher.interrupt(press);
     return false;
   }
-  for (final handler in _globalHandlers.toList().reversed) {
-    if (_globalHandlers.contains(handler) && handler(event)) {
-      _handledShortcuts[event] = true;
-      return true;
-    }
+  if (!_globalDispatcher.dispatch(
+    press,
+    _globalShortcuts.reversed.toList(),
+    apple: appleShortcuts,
+  )) {
+    return false;
   }
-  return false;
+  _handledShortcuts[event] = true;
+  return true;
 }
 
-/// Returns an unregister callback. The most recently bound eligible trigger wins.
-void Function() registerTriggerShortcut(bool Function(KeyEvent) handler) {
-  if (_globalHandlers.isEmpty) {
+/// Runs the shortcuts of [registry] wherever focus is, while [available]
+/// allows it. Returns an unregister callback. The most recently bound eligible
+/// trigger wins.
+void Function() registerTriggerShortcut(
+  SdkShortcutRegistry registry, {
+  required bool Function() available,
+}) {
+  if (_globalShortcuts.isEmpty) {
     HardwareKeyboard.instance.addHandler(_dispatchGlobal);
   }
-  _globalHandlers.add(handler);
+  final entry = (registry: registry, available: available);
+  _globalShortcuts.add(entry);
   return () {
-    if (_globalHandlers.remove(handler) && _globalHandlers.isEmpty) {
+    if (_globalShortcuts.remove(entry) && _globalShortcuts.isEmpty) {
       HardwareKeyboard.instance.removeHandler(_dispatchGlobal);
     }
   };

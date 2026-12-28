@@ -19,7 +19,11 @@ import 'dialog_layer.dart';
 import 'dialog.dart' show escapesDialogAbove, insideDialogAbove;
 import 'portal.dart';
 import 'shortcuts.dart'
-    show SdkShortcutHost, appleShortcuts, shortcutAnchorActive;
+    show
+        SdkShortcutHost,
+        appleShortcuts,
+        ariaShortcutAttributes,
+        shortcutAnchorActive;
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'viewport.dart'
@@ -1150,12 +1154,7 @@ class _Menu extends State<SdkMenu> {
             disabled: component.disabled && !component.focusableWhenDisabled,
             attributes: {
               'aria-haspopup': 'menu',
-              if (component.triggerShortcut case final keys?
-                  when keys.isNotEmpty)
-                'aria-keyshortcuts': ariaKeyshortcuts(
-                  keys,
-                  apple: appleShortcuts,
-                ),
+              ...ariaShortcutAttributes(component.triggerShortcut),
               'aria-expanded': (c.open && activeId == triggerId).toString(),
               // Still the content's controller while an animated close
               // keeps it in the page, as upstream's mounted content.
@@ -1404,8 +1403,7 @@ class _Menu extends State<SdkMenu> {
       attributes: {
         'data-slot': 'menu-item',
         'data-menu-item': e.id,
-        if (e.shortcut case final keys? when keys.isNotEmpty)
-          'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
+        ...ariaShortcutAttributes(e.shortcut),
         if (component.itemBuilder != null) 'aria-label': e.label,
         'role': switch (e.kind) {
           MenuEntryKind.radio => 'menuitemradio',
@@ -1702,8 +1700,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
           'data-menu-owner': w.menuId,
           if (w.disabled) ...{'aria-disabled': 'true', 'data-disabled': ''},
           'aria-haspopup': 'menu',
-          if (w.shortcut case final keys? when keys.isNotEmpty)
-            'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
+          ...ariaShortcutAttributes(w.shortcut),
           'aria-expanded': '$expanded',
           if (expanded) 'aria-controls': '${w.menuId}-popup',
         },

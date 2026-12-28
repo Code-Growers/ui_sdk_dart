@@ -1,6 +1,8 @@
 @TestOn('browser')
 library;
 
+import 'dart:async' show scheduleMicrotask;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
@@ -15,6 +17,11 @@ Future<void> _measured() async {
   await pumpEventQueue();
   await Future<void>.delayed(const Duration(milliseconds: 50));
 }
+
+String _ref(ObservationRegistry registry) => registry
+    .snapshot()
+    .firstWhere((control) => control.component == 'tabs')
+    .ref;
 
 SdkTabs _tabs(TabsController c, {String? Function(String)? tabHref}) => SdkTabs(
   id: 't',
@@ -230,4 +237,133 @@ void main() {
       expect(c.selected, 'a');
     },
   );
+
+  // Links stay on the page, and every click on one is counted.
+  List<String> followed() {
+    final clicks = <String>[];
+    final listen = ((web.Event event) {
+      final link = (event.target as web.Element).closest('a[href]');
+      if (link == null) return;
+      event.preventDefault();
+      clicks.add(link.getAttribute('href')!);
+    }).toJS;
+    web.document.addEventListener('click', listen);
+    addTearDown(() => web.document.removeEventListener('click', listen));
+    return clicks;
+  }
+
+  for (final controlled in [false, true]) {
+    testClient(
+      "an agent's change to a link tab reports one change and follows the link (controlled=$controlled)",
+      (tester) async {
+        final clicks = followed();
+        final changes = <String?>[];
+        final registry = ObservationRegistry();
+        late final TabsController c;
+        c = TabsController(
+          ['a', 'b', 'c'],
+          initial: 'a',
+          controlled: controlled,
+          onChange: (change) {
+            expect(clicks, isEmpty);
+            changes.add(change.value);
+            if (controlled) scheduleMicrotask(() => c.syncSelection('b'));
+          },
+        );
+        tester.pumpComponent(
+          SdkObservationScope(
+            registry: registry,
+            child: _tabs(c, tabHref: (v) => v == 'c' ? null : '#$v'),
+          ),
+        );
+        await pumpEventQueue();
+        final ref = _ref(registry);
+        final result = await registry.act([
+          AgentStep(ref, 'setValue', ['b']),
+        ]);
+        expect(result.status, AgentStatus.completed);
+        expect(c.selected, 'b');
+        expect(changes, ['b']);
+        expect(clicks, ['#b']);
+        // A change from the app's code follows nothing.
+        clicks.clear();
+        c.syncSelection('a');
+        expect(clicks, isEmpty);
+      },
+    );
+  }
+
+  testClient(
+    "an agent's change to a link tab that the page refuses doesn't follow the link",
+    (tester) async {
+      final clicks = followed();
+      final registry = ObservationRegistry();
+      final c = TabsController(
+        ['a', 'b'],
+        initial: 'a',
+        onChange: (change) => change.cancel(),
+      );
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: _tabs(c, tabHref: (v) => '#$v'),
+        ),
+      );
+      await pumpEventQueue();
+      final result = await registry.act([
+        AgentStep(_ref(registry), 'setValue', ['b']),
+      ]);
+      expect(result.status, AgentStatus.refused);
+      expect(clicks, isEmpty);
+      expect(c.selected, 'a');
+    },
+  );
+
+  testClient("an agent's change follows an authored link tab", (tester) async {
+    final clicks = followed();
+    final changes = <String?>[];
+    final registry = ObservationRegistry();
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: SdkPrimitive(
+          definition: tabsPrimitive,
+          options: SdkTabsOptions.declarative(
+            id: 'authored',
+            defaultValue: 'a',
+            onValueChange: (change) => changes.add(change.value),
+          ),
+          builder: (instance) => SdkDomPart(
+            slot: 'list',
+            tag: 'div',
+            attributes: const {'role': 'tablist'},
+            children: [
+              for (final value in ['a', 'b'])
+                SdkPrimitivePart(
+                  key: ValueKey(value),
+                  slot: 'tab',
+                  properties: {'value': value},
+                  builder: (_) {
+                    final view = instance.parts.tab.resolve(value);
+                    return a(
+                      href: '#$value',
+                      attributes: const {'role': 'tab'},
+                      events: {'click': (event) => view.press(event)},
+                      [.text('Tab $value')],
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    final result = await registry.act([
+      AgentStep(_ref(registry), 'setValue', ['Tab b']),
+    ]);
+    expect(result.status, AgentStatus.completed);
+    expect(changes, ['b']);
+    expect(clicks, ['#b']);
+  });
 }

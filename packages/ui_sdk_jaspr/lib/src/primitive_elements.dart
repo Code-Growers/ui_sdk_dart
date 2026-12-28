@@ -1737,6 +1737,10 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     ).where((part) => part.key == value).firstOrNull?.el;
     api.bindItemOrder(() => elements(owner, 'tab').map((part) => part.key));
     api.bindFocusHandler((value) => tab(value)?.focus());
+    api.bindFollowHandler((value) {
+      final el = tab(value);
+      if (el?.matches('a[href]') == true) el!.click();
+    });
     web.HTMLElement? revealed;
     void changed() => context.binding.addPostFrameCallback(() {
       if (!owner.mounted) return;

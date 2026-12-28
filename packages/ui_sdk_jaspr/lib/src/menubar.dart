@@ -9,7 +9,7 @@ import 'package:universal_web/web.dart' as web;
 import 'controller_view.dart';
 import 'menu.dart';
 import 'popup_geometry.dart' show popupPointerPosition;
-import 'shortcuts.dart' show appleShortcuts;
+import 'shortcuts.dart' show ariaShortcutAttributes;
 
 class SdkMenubar extends StatefulComponent {
   const SdkMenubar({
@@ -190,11 +190,7 @@ class _MenubarState extends State<SdkMenubar> {
                   'aria-haspopup': 'menu',
                   'aria-disabled': 'true',
                   'data-disabled': '',
-                  if (e.shortcut case final keys? when keys.isNotEmpty)
-                    'aria-keyshortcuts': ariaKeyshortcuts(
-                      keys,
-                      apple: appleShortcuts,
-                    ),
+                  ...ariaShortcutAttributes(e.shortcut),
                   'data-menubar-trigger': e.id,
                   'tabindex': c.active == e.id ? '0' : '-1',
                 },

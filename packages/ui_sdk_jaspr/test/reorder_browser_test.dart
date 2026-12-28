@@ -257,4 +257,34 @@ void main() {
       },
     );
   }
+
+  testClient(
+    "a dragged row takes the next row's place once its edge passes the middle",
+    (tester) async {
+      final c = ReorderController(initial: ['a', 'b', 'c']);
+      tester.pumpComponent(
+        SdkReorderList(
+          id: 'list',
+          label: 'Files',
+          controller: c,
+          itemBuilder: (key) =>
+              div(attributes: {'style': 'height:40px'}, [.text(key)]),
+        ),
+      );
+      await pumpEventQueue();
+      final box = row('a').getBoundingClientRect();
+      final x = box.left.round() + 10, top = box.top.round();
+      final height = box.height;
+      // Held near its top, the pointer is still inside the row's own place.
+      pointer(row('a'), 'pointerdown', x, top + 2);
+      pointer(web.document, 'pointermove', x, top + 2 + (height * .4).round());
+      await nextFrame();
+      expect(c.order, ['a', 'b', 'c']);
+      pointer(web.document, 'pointermove', x, top + 2 + (height * .6).round());
+      await nextFrame();
+      expect(c.order, ['b', 'a', 'c']);
+      pointer(web.document, 'pointerup', x, top + 2 + (height * .6).round());
+      expect(c.value, ['b', 'a', 'c']);
+    },
+  );
 }

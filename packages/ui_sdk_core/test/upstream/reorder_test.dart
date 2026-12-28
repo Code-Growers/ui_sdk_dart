@@ -330,4 +330,135 @@ void main() {
       expect(changes.single.value, ['d', 'a', 'c', 'b', 'e']);
     },
   );
+
+  group('a pointer drag', () {
+    // Lays out the stationary items as their list shows them, and moves the
+    // block as a renderer does.
+    ({List<String> Function(double x, double y) to, ReorderController list})
+    drag(
+      String key, {
+      required List<String> order,
+      required CanvasPoint from,
+      int columns = 1,
+      Map<String, CanvasRect> gliding = const {},
+      bool rtl = false,
+    }) {
+      final list = ReorderController(
+        initial: order,
+        orientation: columns == 1
+            ? ReorderOrientation.vertical
+            : ReorderOrientation.grid,
+      );
+      CanvasRect box(String item) {
+        final at = list.order.indexOf(item);
+        final column = at % columns;
+        final left = 100.0 * (rtl ? columns - 1 - column : column);
+        final top = 40.0 * (at ~/ columns);
+        return gliding[item] ??
+            (left: left, top: top, right: left + 100, bottom: top + 40);
+      }
+
+      final position = ReorderDragPosition(box: box(key), origin: from);
+      list.grab(key, pointer: true);
+      return (
+        list: list,
+        to: (x, y) {
+          list.moveTo(
+            position.indexAt(
+              [
+                for (final item in list.order)
+                  if (item != key) box(item),
+              ],
+              (x: x, y: y),
+              list.orientation,
+              index: list.order.indexOf(key),
+              rtl: rtl,
+            ),
+          );
+          return list.order;
+        },
+      );
+    }
+
+    test(
+      "a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed",
+      () {
+        const order = ['a', 'b', 'c', 'd'];
+        final up = drag('b', order: order, from: (x: 10, y: 79));
+        expect(up.to(10, 60), order);
+        expect(up.to(10, 58), ['b', 'a', 'c', 'd']);
+        final down = drag('b', order: order, from: (x: 10, y: 41));
+        expect(down.to(10, 60), order);
+        expect(down.to(10, 62), ['a', 'c', 'b', 'd']);
+      },
+    );
+
+    test(
+      "an item still gliding to its new place doesn't send the dragged item back until the pointer turns",
+      () {
+        final a = drag(
+          'a',
+          order: ['a', 'b', 'c', 'd'],
+          from: (x: 10, y: 20),
+          gliding: {'b': (left: 0, top: 40, right: 100, bottom: 80)},
+        );
+        expect(a.to(10, 41), ['b', 'a', 'c', 'd']);
+        expect(a.to(10, 42), ['b', 'a', 'c', 'd']);
+        expect(a.to(10, 30), ['a', 'b', 'c', 'd']);
+      },
+    );
+
+    test('a tile dragged up a row and along it goes back to that row', () {
+      final d = drag(
+        'd',
+        order: ['a', 'b', 'c', 'd', 'e', 'f'],
+        columns: 3,
+        from: (x: 50, y: 60),
+      );
+      expect(d.to(160, 60), ['a', 'b', 'c', 'e', 'd', 'f']);
+      expect(d.to(260, 20), ['a', 'b', 'd', 'c', 'e', 'f']);
+    });
+
+    test(
+      "a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle",
+      () {
+        final b = drag(
+          'b',
+          order: ['a', 'b'],
+          columns: 2,
+          from: (x: 199, y: 1),
+        );
+        expect(b.to(150, 1), ['a', 'b']);
+        expect(b.to(148, 1), ['b', 'a']);
+        // In a right to left grid the second tile sits on the left.
+        final rtl = drag(
+          'b',
+          order: ['a', 'b'],
+          columns: 2,
+          from: (x: 1, y: 1),
+          rtl: true,
+        );
+        expect(rtl.to(50, 1), ['a', 'b']);
+        expect(rtl.to(52, 1), ['b', 'a']);
+      },
+    );
+
+    test('content that scrolls under a still pointer counts as turning', () {
+      const boxes = [(left: 0.0, top: 40.0, right: 100.0, bottom: 80.0)];
+      final position = ReorderDragPosition(
+        box: (left: 0, top: 0, right: 100, bottom: 40),
+        origin: (x: 10, y: 20),
+      );
+      int at(double y, int index, {double scrolled = 0}) => position.indexAt(
+        boxes,
+        (x: 10, y: y),
+        ReorderOrientation.vertical,
+        index: index,
+        scrolled: (x: 0, y: scrolled),
+      );
+      expect(at(41, 0), 1);
+      expect(at(41, 1), 1);
+      expect(at(41, 1, scrolled: -10), 0);
+    });
+  });
 }

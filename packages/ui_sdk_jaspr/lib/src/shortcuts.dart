@@ -26,10 +26,20 @@ class SdkShortcutHost extends StatefulComponent {
   State<SdkShortcutHost> createState() => _ShortcutHost();
 }
 
-class _ShortcutHost extends State<SdkShortcutHost> {
-  final owner = GlobalNodeKey<web.HTMLElement>();
-  static final _hosts = <_ShortcutHost>[];
-  static final _documents = <web.Document>{};
+/// The shortcuts of a page, wherever focus is. They share the sequences typed.
+class _PageShortcuts {
+  _PageShortcuts({
+    required this.registry,
+    required this.available,
+    required this.documents,
+  });
+  final SdkShortcutRegistry Function() registry;
+  final bool Function(web.Document) available;
+  final Iterable<web.Document> Function() documents;
+
+  static final _sources = <_PageShortcuts>[];
+  static final _listening = <web.Document>{};
+  static final _dispatcher = ShortcutDispatcher();
   // Escape goes to an open layer first, even one that listened after a page
   // shortcut: page shortcuts hear it only once it reaches the window.
   static final keydown = ((web.KeyboardEvent event) {
@@ -41,24 +51,34 @@ class _ShortcutHost extends State<SdkShortcutHost> {
     if (event.key == 'Escape') dispatch(event);
   }).toJS;
   static void dispatch(web.KeyboardEvent event) {
+    final press = shortcutPress(event);
     if (event.defaultPrevented ||
         event.isComposing ||
         _activatesControl(event)) {
+      _dispatcher.interrupt(press);
       return;
     }
-    final press = shortcutPress(event);
-    final document = eventDocument(event);
-    for (final host in _hosts.toList().reversed) {
-      if (host.component.registry.dispatch(
-        press,
-        apple: appleShortcuts,
-        source: InputSource.ofEvent(event),
-        available: () => host.available(document),
-      )) {
-        event.preventDefault();
-        return;
-      }
+    if (_dispatcher.dispatch(
+      press,
+      candidates(event),
+      apple: appleShortcuts,
+      source: InputSource.ofEvent(event),
+    )) {
+      event.preventDefault();
     }
+  }
+
+  // The newest first, so it wins.
+  static List<ShortcutCandidate> candidates(web.KeyboardEvent event) {
+    final document = eventDocument(event);
+    return [
+      for (final source in _sources.reversed)
+        (
+          registry: source.registry(),
+          available: () =>
+              _sources.contains(source) && source.available(document),
+        ),
+    ];
   }
 
   static web.Document eventDocument(web.KeyboardEvent event) {
@@ -69,6 +89,53 @@ class _ShortcutHost extends State<SdkShortcutHost> {
     return node.ownerDocument ?? web.document;
   }
 
+  void add() => _sources.add(this);
+
+  void remove() {
+    if (_sources.remove(this)) sync();
+  }
+
+  static void sync() {
+    final next = {for (final source in _sources) ...source.documents()};
+    for (final document in _listening.difference(next)) {
+      document.removeEventListener('keydown', keydown);
+      document.defaultView?.removeEventListener('keydown', escape);
+      _listening.remove(document);
+    }
+    for (final document in next.difference(_listening)) {
+      document.addEventListener('keydown', keydown);
+      document.defaultView?.addEventListener('keydown', escape);
+      _listening.add(document);
+    }
+  }
+}
+
+/// Runs [handler] for [keys] pressed anywhere on the page while [available]
+/// allows it, like a trigger's own shortcut. Returns an unregister callback.
+void Function() registerPageShortcut(
+  String keys,
+  void Function() handler, {
+  required bool Function() available,
+}) {
+  final registry = SdkShortcutRegistry()
+    ..register(ShortcutBinding(keys, handler));
+  final source = _PageShortcuts(
+    registry: () => registry,
+    available: (document) => document == web.document && available(),
+    documents: () => [web.document],
+  )..add();
+  _PageShortcuts.sync();
+  return source.remove;
+}
+
+class _ShortcutHost extends State<SdkShortcutHost> {
+  final owner = GlobalNodeKey<web.HTMLElement>();
+  late final shortcuts = _PageShortcuts(
+    registry: () => component.registry,
+    available: available,
+    documents: () => [for (final anchor in anchors) ?anchor.ownerDocument],
+  );
+
   Iterable<web.Element> get anchors =>
       component.anchors?.call() ?? [?owner.currentNode?.parentElement];
 
@@ -77,32 +144,15 @@ class _ShortcutHost extends State<SdkShortcutHost> {
         anchor.ownerDocument == document && shortcutAnchorActive(anchor),
   );
 
-  static void _syncDocuments() {
-    final next = {
-      for (final host in _hosts)
-        for (final anchor in host.anchors) ?anchor.ownerDocument,
-    };
-    for (final document in _documents.difference(next)) {
-      document.removeEventListener('keydown', keydown);
-      document.defaultView?.removeEventListener('keydown', escape);
-      _documents.remove(document);
-    }
-    for (final document in next.difference(_documents)) {
-      document.addEventListener('keydown', keydown);
-      document.defaultView?.addEventListener('keydown', escape);
-      _documents.add(document);
-    }
-  }
-
   @override
   void initState() {
     super.initState();
-    if (kIsWeb) _hosts.add(this);
+    if (kIsWeb) shortcuts.add();
   }
 
   @override
   void dispose() {
-    if (kIsWeb && _hosts.remove(this)) _syncDocuments();
+    if (kIsWeb) shortcuts.remove();
     super.dispose();
   }
 
@@ -110,7 +160,7 @@ class _ShortcutHost extends State<SdkShortcutHost> {
   Component build(BuildContext context) {
     if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
-        if (mounted) _syncDocuments();
+        if (mounted) _PageShortcuts.sync();
       });
     }
     return Component.fragment([
@@ -202,16 +252,10 @@ bool _activatesControl(web.KeyboardEvent event) {
 /// Whether a mounted host can claim this key when it reaches the document.
 bool hasPageShortcut(web.KeyboardEvent event) {
   if (event.defaultPrevented || _activatesControl(event)) return false;
-  final press = shortcutPress(event);
-  final document = _ShortcutHost.eventDocument(event);
-  return _ShortcutHost._hosts.toList().reversed.any(
-    (host) =>
-        host.component.registry.match(
-          press,
-          apple: appleShortcuts,
-          available: () => host.available(document),
-        ) !=
-        null,
+  return _PageShortcuts._dispatcher.claims(
+    shortcutPress(event),
+    _PageShortcuts.candidates(event),
+    apple: appleShortcuts,
   );
 }
 
@@ -223,6 +267,13 @@ bool shortcutAnchorActive(web.Element anchor) {
   return anchor.isConnected &&
       composedClosest(anchor, 'dialog:not([open]),[inert],[hidden]') == null &&
       (modal == null || composedClosest(anchor, ':modal') == modal);
+}
+
+/// The `aria-keyshortcuts` attribute of a control with the shortcut [keys].
+/// Keys that are only sequences, like `g then i`, have none.
+Map<String, String> ariaShortcutAttributes(String? keys) {
+  final value = ariaKeyshortcuts(keys ?? '', apple: appleShortcuts);
+  return {if (value.isNotEmpty) 'aria-keyshortcuts': value};
 }
 
 bool get appleShortcuts => isApple();

@@ -91,6 +91,8 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
       pointer = Offset.zero,
       startTop = Offset.zero,
       translation = Offset.zero;
+  late ReorderDragPosition position;
+  CanvasPoint scrolled = (x: 0, y: 0);
   bool started = false, disposing = false;
   PointerMoveEvent? lastMove;
   SdkDragAutoScroller? scroll;
@@ -222,6 +224,16 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     dragOwner = c;
     startTop = rect.topLeft;
     origin = pointer = event.position;
+    position = ReorderDragPosition(
+      box: (
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+      ),
+      origin: (x: origin.dx, y: origin.dy),
+    );
+    scrolled = (x: 0, y: 0);
     return true;
   }
 
@@ -245,7 +257,13 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
             ignore: () =>
                 rows[key]?.hit.currentContext?.findRenderObject()
                     as RenderIgnorePointer?,
-            onScroll: (_) => place(key),
+            onScroll: (distances) {
+              scrolled = distances.fold((
+                x: 0,
+                y: 0,
+              ), (sum, each) => (x: sum.x + each.x, y: sum.y + each.y));
+              place(key);
+            },
           );
         }
       }
@@ -260,13 +278,21 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   void place(String key) {
     if (!started || pressed != key || c.draft?.key != key) return;
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    final others = boxes(stationary: true);
+    final at = (x: pointer.dx, y: pointer.dy);
     c.placePointer(
-      reorderDropIndex(
-        boxes(stationary: true),
-        (x: pointer.dx, y: pointer.dy),
-        c.orientation,
-        rtl: rtl,
-      ),
+      // A tree row goes by the pointer, which also picks its level.
+      switch (c) {
+        final ReorderController list => position.indexAt(
+          others,
+          at,
+          list.orientation,
+          index: list.order.indexOf(list.draft!.keys.first),
+          rtl: rtl,
+          scrolled: scrolled,
+        ),
+        _ => reorderDropIndex(others, at, c.orientation, rtl: rtl),
+      },
       pointer.dx - origin.dx,
       rtl: rtl,
     );

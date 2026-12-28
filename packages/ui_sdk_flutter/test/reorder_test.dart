@@ -227,4 +227,42 @@ void main() {
       expect(c.value.indexOf('0'), greaterThanOrEqualTo(6));
     },
   );
+
+  testWidgets(
+    "a dragged row takes the next row's place once its edge passes the middle",
+    (tester) async {
+      final c = ReorderController(initial: ['a', 'b', 'c']);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkReorderList(
+                controller: c,
+                label: 'Files',
+                itemBuilder: (key) =>
+                    SizedBox(width: 120, height: 40, child: Text('File $key')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Held near its top, the pointer is still inside the row's own place.
+      final start =
+          tester.getTopLeft(find.text('File a')) + const Offset(10, 2);
+      final drag = await tester.startGesture(start);
+      await drag.moveTo(start + const Offset(0, 16));
+      await tester.pump();
+      await tester.pump();
+      expect(c.order, ['a', 'b', 'c']);
+      await drag.moveTo(start + const Offset(0, 24));
+      await tester.pump();
+      await tester.pump();
+      expect(c.order, ['b', 'a', 'c']);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(c.value, ['b', 'a', 'c']);
+    },
+  );
 }

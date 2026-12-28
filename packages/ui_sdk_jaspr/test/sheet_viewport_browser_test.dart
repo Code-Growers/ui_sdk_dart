@@ -155,6 +155,7 @@ void main() {
               button(attributes: {'data-drawer-start': ''}, [.text('Start')]),
               input(id: 'field'),
               input(id: 'switch', type: InputType.checkbox),
+              input(id: 'choice', type: InputType.radio),
             ]),
           ),
         );
@@ -170,13 +171,16 @@ void main() {
           return e.defaultPrevented;
         }
 
-        final toggle = web.document.getElementById('switch')!;
-        final toggleTap = web.Event(
-          'touchend',
-          web.EventInit(bubbles: true, cancelable: true),
-        );
-        toggle.dispatchEvent(toggleTap);
-        expect(toggleTap.defaultPrevented, isFalse);
+        // A checkbox or a radio takes the click that follows its first tap.
+        for (final id in ['switch', 'choice']) {
+          final toggle = web.document.getElementById(id)!;
+          final toggleTap = web.Event(
+            'touchend',
+            web.EventInit(bubbles: true, cancelable: true),
+          );
+          toggle.dispatchEvent(toggleTap);
+          expect(toggleTap.defaultPrevented, isFalse, reason: id);
+        }
         expect(touch(cancelable: false), isFalse);
         c.startDrag();
         expect(touch(), isFalse);

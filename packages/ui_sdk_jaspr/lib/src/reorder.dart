@@ -104,6 +104,8 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   String? focused, pressed;
   C? dragOwner;
   late CanvasPoint origin, pointer, offset;
+  late ReorderDragPosition position;
+  CanvasPoint scrolled = (x: 0, y: 0);
   web.PointerEvent? lastMove;
   DragPreview? preview;
   SdkDragAutoScroller? scroll;
@@ -114,13 +116,17 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   void Function()? unwatchFocus;
   late final drag = DomDragSession(move: move, end: end, thresholded: true);
 
+  CanvasRect boxOf(web.Element el) {
+    final r = el.getBoundingClientRect();
+    return (left: r.left, top: r.top, right: r.right, bottom: r.bottom);
+  }
+
   Iterable<CanvasRect> boxes({bool stationary = false}) sync* {
     final moving = stationary ? c.draft?.keys.toSet() : null;
     for (final key in c.order) {
       final el = row(key);
       if (el == null || moving?.contains(key) == true) continue;
-      final r = el.getBoundingClientRect();
-      yield (left: r.left, top: r.top, right: r.right, bottom: r.bottom);
+      yield boxOf(el);
     }
   }
 
@@ -240,6 +246,8 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
       dragOwner = c;
       origin = pointer = (x: e.viewportX, y: e.viewportY);
       offset = (x: node.offsetLeft.toDouble(), y: node.offsetTop.toDouble());
+      position = ReorderDragPosition(box: boxOf(node), origin: origin);
+      scrolled = (x: 0, y: 0);
       return true;
     });
   }
@@ -270,7 +278,13 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
           scroll = SdkDragAutoScroller(
             ignore: () => row(key),
             inset: component.scrollInset,
-            onScroll: (_) => place(),
+            onScroll: (distances) {
+              scrolled = distances.fold((
+                x: 0,
+                y: 0,
+              ), (sum, each) => (x: sum.x + each.x, y: sum.y + each.y));
+              place();
+            },
           );
         }
       }
@@ -290,13 +304,20 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     final node = pressed == null ? null : row(pressed!);
     if (node == null || !started || c.draft?.key != pressed) return;
     final rtl = web.window.getComputedStyle(node).direction == 'rtl';
+    final others = boxes(stationary: true);
     c.placePointer(
-      reorderDropIndex(
-        boxes(stationary: true),
-        pointer,
-        c.orientation,
-        rtl: rtl,
-      ),
+      // A tree row goes by the pointer, which also picks its level.
+      switch (c) {
+        final ReorderController list => position.indexAt(
+          others,
+          pointer,
+          list.orientation,
+          index: list.order.indexOf(list.draft!.keys.first),
+          rtl: rtl,
+          scrolled: scrolled,
+        ),
+        _ => reorderDropIndex(others, pointer, c.orientation, rtl: rtl),
+      },
       pointer.x - origin.x,
       rtl: rtl,
     );

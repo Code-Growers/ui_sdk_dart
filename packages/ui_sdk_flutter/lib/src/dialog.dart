@@ -279,6 +279,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       opener = node;
       returnPath.remember(opener);
     }
+    if (c.isOpen && (widget.modal || c.alert) && route == null) {
+      noteModalOpening();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) sync();
     });
@@ -822,27 +825,20 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   void bind() {
     unregister?.call();
     if (widget.shortcut == null) return;
-    unregister = registerTriggerShortcut((event) {
-      if (event is! KeyDownEvent ||
-          widget.disabled ||
-          !shortcutLayerActive(context)) {
-        return false;
-      }
-      final press = shortcutPress(event);
-      if (press.inInput && !press.meta && !press.control && !press.alt ||
-          !matchesShortcut(press, widget.shortcut!, apple: appleShortcuts)) {
-        return false;
-      }
-      withActivationSource(
-        ChangeSource.keyboard,
-        () => widget.controller.pressFrom(
-          context,
-          payload: widget.payload,
-          shortcut: true,
+    unregister = registerTriggerShortcut(
+      SdkShortcutRegistry()..register(
+        ShortcutBinding(
+          widget.shortcut!,
+          () => widget.controller.pressFrom(
+            context,
+            payload: widget.payload,
+            shortcut: true,
+          ),
         ),
-      );
-      return true;
-    });
+      ),
+      available: () =>
+          mounted && !widget.disabled && shortcutLayerActive(context),
+    );
   }
 
   @override

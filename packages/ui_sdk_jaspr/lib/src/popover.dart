@@ -29,7 +29,8 @@ import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'package:jaspr/dom.dart';
 
 import 'controller_view.dart';
-import 'shortcuts.dart' show appleShortcuts, shortcutPress;
+import 'shortcuts.dart'
+    show appleShortcuts, ariaShortcutAttributes, registerPageShortcut;
 
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -841,33 +842,6 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (!isKeyEvent(e)) return;
     tabbing = false;
     if (e.defaultPrevented || e.isComposing) return;
-    final binding = component.triggerShortcut;
-    final anchor = trigger;
-    if (binding != null &&
-        !component.disabled &&
-        !e.repeat &&
-        anchor != null &&
-        !anchor.matches(':disabled') &&
-        anchor.closest('[inert],[hidden]') == null) {
-      final press = shortcutPress(e);
-      final modalLayer = web.document.activeElement?.closest(':modal');
-      if ((modalLayer == null ||
-              modalLayer == panel ||
-              modalLayer.contains(anchor)) &&
-          (!press.inInput || press.meta || press.control || press.alt) &&
-          matchesShortcut(press, binding, apple: appleShortcuts)) {
-        e.preventDefault();
-        InputSource.run(
-          e,
-          () => c.pressFrom(
-            primaryTrigger,
-            payload: component.payload,
-            shortcut: true,
-          ),
-        );
-        return;
-      }
-    }
     if (!top) return;
     if (e.key == 'Escape') {
       e.preventDefault();
@@ -880,7 +854,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (modal || component.trapFocus) {
         focusTrap.tab(e);
       } else if (!component._isTooltip) {
-        tabbing = flowPopupTab(e, el, anchor);
+        tabbing = flowPopupTab(e, el, trigger);
       }
     }
   }).toJS;
@@ -912,6 +886,33 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     });
   }
 
+  void Function()? unregisterShortcut;
+  void bindShortcut() {
+    unregisterShortcut?.call();
+    final keys = component.triggerShortcut;
+    unregisterShortcut = keys == null
+        ? null
+        : registerPageShortcut(
+            keys,
+            () => c.pressFrom(
+              primaryTrigger,
+              payload: component.payload,
+              shortcut: true,
+            ),
+            available: () {
+              final anchor = trigger;
+              if (component.disabled ||
+                  anchor == null ||
+                  anchor.matches(':disabled') ||
+                  anchor.closest('[inert],[hidden]') != null) {
+                return false;
+              }
+              final layer = web.document.activeElement?.closest(':modal');
+              return layer == null || layer == panel || layer.contains(anchor);
+            },
+          );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -926,6 +927,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       web.document.addEventListener('pointerdown', outside, true.toJS);
       web.document.addEventListener('focusin', focusOut, true.toJS);
       web.document.addEventListener('keydown', key);
+      bindShortcut();
       web.document.addEventListener('scroll', layout, true.toJS);
       web.window.addEventListener('resize', layout);
       watchPopupViewport(layout, active: true);
@@ -939,6 +941,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   @override
   void didUpdateComponent(SdkPopover<P, R> old) {
     super.didUpdateComponent(old);
+    if (kIsWeb && old.triggerShortcut != component.triggerShortcut) {
+      bindShortcut();
+    }
     if (old.controller != c) {
       focusOrigin = null;
       openingOwner = null;
@@ -1015,6 +1020,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       web.document.removeEventListener('pointerdown', outside, true.toJS);
       web.document.removeEventListener('focusin', focusOut, true.toJS);
       web.document.removeEventListener('keydown', key);
+      unregisterShortcut?.call();
       web.document.removeEventListener('scroll', layout, true.toJS);
       web.window.removeEventListener('resize', layout);
       watchPopupViewport(layout, active: false);
@@ -1247,11 +1253,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             },
             if (w._isTooltip && w._namesTrigger) 'aria-labelledby': w.id,
             if (w._isTooltip && !w._namesTrigger) 'aria-describedby': w.id,
-            if (w._shortcut != null)
-              'aria-keyshortcuts': ariaKeyshortcuts(
-                w._shortcut!,
-                apple: appleShortcuts,
-              ),
+            ...ariaShortcutAttributes(w._shortcut),
           },
           events: triggerEvents('${w.id}-trigger'),
           children: [
@@ -1505,12 +1507,12 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
         if (href == null) 'type': 'button' else 'href': ?safeHref(href),
         if (disabled && href == null) 'disabled': '',
         if (disabled) 'aria-disabled': 'true',
-        if ((shortcutHint ??
-                (controller is TooltipController
-                    ? (controller as TooltipController).shortcutHint
-                    : null))
-            case final keys?)
-          'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
+        ...ariaShortcutAttributes(
+          shortcutHint ??
+              (controller is TooltipController
+                  ? (controller as TooltipController).shortcutHint
+                  : null),
+        ),
         if (controller is TooltipController) ...{
           if (tooltipLabel == null)
             'aria-describedby': popoverId

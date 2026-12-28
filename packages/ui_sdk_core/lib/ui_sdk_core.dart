@@ -240,6 +240,10 @@ class TabsController with ControllerNotifications {
     String? label,
     required Iterable<AgentItem> Function() items,
     List<String> Function()? resolveSections,
+
+    /// Follows the link of a tab that an agent selected, once the change went
+    /// through. A tab that isn't a link needs nothing.
+    void Function(String value)? follow,
   }) {
     binding.bind(
       registry,
@@ -251,7 +255,13 @@ class TabsController with ControllerNotifications {
       items: items,
       resolveSections: resolveSections,
       read: () => selected,
-      write: select,
+      write: (value) {
+        if (!select(value)) return false;
+        if (value != null && currentChangeSource == ChangeSource.agent) {
+          follow?.call(value);
+        }
+        return true;
+      },
       locked: () => false,
       places: () => AgentPlaces.choices(
         items: [

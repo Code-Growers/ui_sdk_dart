@@ -273,6 +273,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
         final order = PopupFocusOrder.current;
         PopupFocusOrder.mark(content, order);
         sheet = popupPresentsAsSheet(context, widget.presentation);
+        if (modal) noteModalOpening();
         dragOffset = 0;
         portal.show();
         animate(true);
@@ -334,29 +335,23 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
   void Function()? unregisterShortcut;
   void bindShortcut() {
     unregisterShortcut?.call();
-    unregisterShortcut = widget.triggerShortcut == null
-        ? null
-        : registerTriggerShortcut(triggerKey);
-  }
-
-  bool triggerKey(KeyEvent e) {
     final keys = widget.triggerShortcut;
-    if (keys == null ||
-        widget.disabled ||
-        e is! KeyDownEvent ||
-        !shortcutLayerActive(context)) {
-      return false;
-    }
-    final press = shortcutPress(e);
-    if (press.inInput && !press.meta && !press.control && !press.alt ||
-        !matchesShortcut(press, keys, apple: appleShortcuts)) {
-      return false;
-    }
-    withActivationSource(
-      ChangeSource.keyboard,
-      () => c.pressFrom(anchorKey, payload: widget.payload, shortcut: true),
-    );
-    return true;
+    unregisterShortcut = keys == null
+        ? null
+        : registerTriggerShortcut(
+            SdkShortcutRegistry()..register(
+              ShortcutBinding(
+                keys,
+                () => c.pressFrom(
+                  anchorKey,
+                  payload: widget.payload,
+                  shortcut: true,
+                ),
+              ),
+            ),
+            available: () =>
+                mounted && !widget.disabled && shortcutLayerActive(context),
+          );
   }
 
   void focusChanged() {

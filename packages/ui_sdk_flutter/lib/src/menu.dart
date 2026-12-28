@@ -248,6 +248,8 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
 
   final returnPath = PopupReturnPath();
   bool wasOpen = false, sheet = false;
+  bool get modal =>
+      widget.modality == MenuModality.modal || widget.modality == null && sheet;
   int revision = 0, focusRevision = -1;
   void update() {
     if (!mounted) return;
@@ -274,6 +276,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       sheet =
           !widget.contextTrigger &&
           popupPresentsAsSheet(context, widget.presentation);
+      if (modal) noteModalOpening();
       anchor.open();
       if (widget.keepMounted) retainedOverlay.show();
     }
@@ -375,9 +378,8 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     bindTrigger();
     unregisterItems = c.registerShortcuts(shortcuts);
     unregisterKeyboard = registerTriggerShortcut(
-      (event) =>
-          event is KeyDownEvent &&
-          dispatchShortcut(shortcuts, event, available: shortcutsAvailable),
+      shortcuts,
+      available: () => mounted && shortcutsAvailable(),
     );
     c.addListener(update);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -615,9 +617,6 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
   );
 
   Widget buildOverlay(BuildContext context, Rect anchorRect, Object groupId) {
-    final modal =
-        widget.modality == MenuModality.modal ||
-        widget.modality == null && sheet;
     final start = sheet ? c.path.length : 0;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final active = c.activeTrigger;

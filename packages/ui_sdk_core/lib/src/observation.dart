@@ -665,6 +665,10 @@ mixin ObservationPlacement {
   /// modal dialog, so it takes nothing from a person or an agent.
   bool Function()? surroundingInert;
 
+  /// Whether a modal popup opened and doesn't cover the page yet, so
+  /// [surroundingInert] can't tell. A step waits until it does.
+  bool Function()? surroundingOpening;
+
   /// Whether a disabled region around the component keeps a person from using
   /// it, like a disabled field set. It then takes nothing from an agent
   /// either. A popup goes by its trigger instead.
@@ -3188,6 +3192,22 @@ class ObservationRegistry {
     _stepRef = control.ref;
     final name = '${control.label ?? control.component} (${control.ref})';
     if (step.action == 'expect') return control._expect(step.arguments, this);
+    // A modal is open in its state a frame before it's drawn. Until then, what
+    // it covers looks in reach.
+    if (control._placement?.surroundingOpening case final opening?
+        when opening()) {
+      // Five seconds, a frame at a time.
+      for (var i = 0; i < 300 && opening() && !_cancelledNow; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+      if (!control._mounted || control.hidden) return AgentStatus.unavailable;
+      if (!_cancelledNow && opening()) {
+        _stepMessage =
+            "What is open is not on the page yet, so ${step.action} on $name "
+            "didn't run. Send it again once it shows.";
+        return AgentStatus.covered;
+      }
+    }
     // What an open modal covers is out of a person's reach.
     if (control._inert?.call() == true) {
       _stepMessage = covered(name);

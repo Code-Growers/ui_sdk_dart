@@ -225,6 +225,7 @@ class _SelectState extends State<SdkSelect> {
           returnPath.bind(node);
         }
         sheet = popupPresentsAsSheet(context, widget.presentation);
+        if (modal) noteModalOpening();
         PopupFocusOrder.opened();
         completeDisclosure(true);
         if (widget.initialFocus == PopoverFocus.none) {

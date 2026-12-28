@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'controller_form_field.dart';
 import 'editor_placeholder.dart';
-import 'shortcuts.dart' show ShortcutLayer, appleShortcuts;
+import 'shortcuts.dart' show ShortcutLayer, appleShortcuts, noteModalOpening;
 import 'primitive.dart' show SdkObservationScope;
 import 'option_groups.dart';
 import 'popup_layout.dart';
@@ -294,6 +294,7 @@ class _ComboboxState extends State<SdkCombobox> {
     if (portal.sync(c.isOpen, keepMounted: widget.keepMounted)) {
       if (c.isOpen) {
         sheet = popupPresentsAsSheet(context, widget.presentation);
+        if (modal) noteModalOpening();
         PopupFocusOrder.opened();
         completeDisclosure(true);
         if (modal || popupEditor) {

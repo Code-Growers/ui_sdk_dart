@@ -259,6 +259,19 @@ class _TabsState extends State<SdkTabs> {
     }
   }
 
+  // The link tab an agent's change follows. Its click selects nothing again.
+  String? following;
+  void follow(String value) {
+    final tab = web.document.getElementById(id('tab', value));
+    if (tab == null || !tab.matches('a[href]')) return;
+    following = value;
+    try {
+      (tab as web.HTMLElement).click();
+    } finally {
+      following = null;
+    }
+  }
+
   @override
   void dispose() {
     component.controller.removeListener(refresh);
@@ -289,6 +302,7 @@ class _TabsState extends State<SdkTabs> {
       SdkObservationScope.of(context, placement: observation),
       items: observedTabs,
       label: component.label,
+      follow: follow,
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),
     );
@@ -370,7 +384,7 @@ class _TabsState extends State<SdkTabs> {
                       return;
                     }
                   }
-                  tabs.activate(v);
+                  if (following != v) tabs.activate(v);
                 },
                 'focus': (_) => tabs.didFocus(v),
                 'keydown': (event) {

@@ -116,12 +116,14 @@ class ButtonElementBinding {
         if (native) 'type': type.name,
         if (native && disabled && !focusableWhenDisabled) 'disabled': '',
         if (custom) 'role': 'button',
+        // An app's own tabindex stays, except in a group that moves its tab stop.
         if (tabIndex != null)
           'tabindex': tabIndex.toString()
-        else if (!native && disabled && !focusableWhenDisabled)
-          'tabindex': '-1'
-        else if (custom)
-          'tabindex': '0',
+        else if (!attributes.containsKey('tabindex'))
+          if (!native && disabled && !focusableWhenDisabled)
+            'tabindex': '-1'
+          else if (custom)
+            'tabindex': '0',
         if (disabled) 'data-disabled': '',
         if (pending) 'data-pending': '',
         if (disabled || pending) 'aria-disabled': 'true',

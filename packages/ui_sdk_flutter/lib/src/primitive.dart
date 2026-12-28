@@ -8,7 +8,7 @@ import 'host_privacy.dart';
 import 'number_editing.dart';
 import 'observation_choices.dart';
 import 'popover.dart' show PopupTriggerAnchor;
-import 'shortcuts.dart' show behindModal;
+import 'shortcuts.dart' show behindModal, modalIsOpening;
 import 'toolbar.dart' show JoinedToolbarMember;
 
 class _WidgetObservationPosition implements ObservationPosition {
@@ -227,6 +227,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     if (instance.api is TextInputApi) {
       // A person can't write in a text input behind a modal.
       instance.surroundingInert = () => mounted && behindModal(context);
+      instance.surroundingOpening = modalIsOpening;
       instance.resolveRenderedSecret = readsSensitive;
     }
     // A trigger can be in a disabled field set of its own.

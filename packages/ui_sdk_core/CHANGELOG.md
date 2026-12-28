@@ -1,3 +1,12 @@
+## 0.1.0-dev.25
+
+- Shortcuts can be sequences, like `g then i`: press G, then I within a second. A shortcut on the keys a sequence starts with, like `g`, runs once the sequence can't follow anymore. `formatShortcut` shows a sequence as `G I`, and `ariaKeyshortcuts` leaves it out, so omit the attribute when it is empty.
+- Add `ShortcutDispatcher` and `ShortcutCandidate`, for renderers whose shortcut registries share their key presses, and `SdkShortcutRegistry.interrupt` for a press that went elsewhere.
+- Add `ReorderDragPosition`, which finds where a drag puts its item from the item's edges instead of the pointer.
+- An agent's step can wait for a modal that is still opening. Set the new `surroundingOpening` of `ObservationPlacement` in a renderer of your own.
+- An agent that selects a tab can follow its link. Pass `follow` to `TabsController.bindObservation`, or call `TabsApi.bindFollowHandler`.
+- Follow Vercel UI SDK at revision `80d26d9`.
+
 ## 0.1.0-dev.24
 
 - **Breaking:** typing in a combobox or autocomplete highlights a match by default, so Enter chooses it instead of keeping the typed text. An option whose label is the text wins over an earlier partial match. Set `autoHighlight: false` to keep the old behavior, like in a search field, or `ComboboxAutoHighlight.none` in `SdkComboboxOptions.declarative`. A combobox with `allowCustomValue` highlights nothing unless you turn it on.

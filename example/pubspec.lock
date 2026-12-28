@@ -519,14 +519,14 @@ packages:
       path: "../packages/ui_sdk_core"
       relative: true
     source: path
-    version: "0.1.0-dev.24"
+    version: "0.1.0-dev.25"
   ui_sdk_jaspr:
     dependency: "direct main"
     description:
       path: "../packages/ui_sdk_jaspr"
       relative: true
     source: path
-    version: "0.1.0-dev.26"
+    version: "0.1.0-dev.27"
   universal_web:
     dependency: transitive
     description:

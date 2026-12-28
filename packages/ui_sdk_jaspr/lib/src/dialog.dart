@@ -1216,42 +1216,40 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
         !component.disabled &&
         (!kIsWeb || canUsePopupTrigger(triggerKey.currentNode)),
   );
-  late final key = ((web.KeyboardEvent event) {
-    if (!isKeyEvent(event)) return;
-    final w = component, keys = w.shortcut, el = triggerKey.currentNode;
-    if (keys == null ||
-        el == null ||
-        w.disabled ||
-        event.repeat ||
-        event.defaultPrevented ||
-        el.matches(':disabled') ||
-        el.closest('[inert],[hidden]') != null) {
-      return;
-    }
-    final layer = web.document.activeElement?.closest(':modal');
-    if (layer != null && layer.id != w.dialogId && !layer.contains(el)) return;
-    final press = shortcutPress(event);
-    if (press.inInput && !press.control && !press.alt && !press.meta ||
-        !matchesShortcut(press, keys, apple: appleShortcuts)) {
-      return;
-    }
-    event.preventDefault();
-    InputSource.run(
-      event,
-      () => w.controller.pressFrom(
-        triggerKey,
-        payload: w.payload,
-        shortcut: true,
-      ),
-    );
-  }).toJS;
+  void Function()? unregisterShortcut;
+  void bindShortcut() {
+    unregisterShortcut?.call();
+    final keys = component.shortcut;
+    unregisterShortcut = keys == null
+        ? null
+        : registerPageShortcut(
+            keys,
+            () => component.controller.pressFrom(
+              triggerKey,
+              payload: component.payload,
+              shortcut: true,
+            ),
+            available: () {
+              final w = component, el = triggerKey.currentNode;
+              if (el == null ||
+                  w.disabled ||
+                  el.matches(':disabled') ||
+                  el.closest('[inert],[hidden]') != null) {
+                return false;
+              }
+              final layer = web.document.activeElement?.closest(':modal');
+              return layer == null ||
+                  layer.id == w.dialogId ||
+                  layer.contains(el);
+            },
+          );
+  }
+
   @override
   void initState() {
     super.initState();
     attachTrigger();
-    if (kIsWeb && component.shortcut != null) {
-      web.document.addEventListener('keydown', key);
-    }
+    if (kIsWeb) bindShortcut();
   }
 
   @override
@@ -1261,19 +1259,13 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
       detachTrigger();
       attachTrigger();
     }
-    if (!kIsWeb) return;
-    if (old.shortcut == null && component.shortcut != null) {
-      web.document.addEventListener('keydown', key);
-    }
-    if (old.shortcut != null && component.shortcut == null) {
-      web.document.removeEventListener('keydown', key);
-    }
+    if (kIsWeb && old.shortcut != component.shortcut) bindShortcut();
   }
 
   @override
   void dispose() {
     detachTrigger();
-    if (kIsWeb) web.document.removeEventListener('keydown', key);
+    unregisterShortcut?.call();
     super.dispose();
   }
 
@@ -1298,11 +1290,7 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
             if (w.disabled) 'data-disabled': '',
             'data-dialog-trigger': w.dialogId,
             if (w.disabled) 'aria-disabled': 'true',
-            if (w.shortcut != null)
-              'aria-keyshortcuts': ariaKeyshortcuts(
-                w.shortcut!,
-                apple: appleShortcuts,
-              ),
+            ...ariaShortcutAttributes(w.shortcut),
           },
           events: {
             agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {

@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'canvas_viewport.dart';
 import 'change_request.dart';
 import 'controller.dart';
+import 'drag_pointer.dart';
 import 'draft_move.dart';
 
 enum ReorderOrientation { horizontal, vertical, grid }
@@ -130,6 +133,67 @@ int reorderDropIndex(
     if (orientation == ReorderOrientation.horizontal) return passed;
     return point.y > box.bottom || point.y >= box.top && passed;
   }).length;
+}
+
+/// Finds where a pointer drag puts its item, from the item's box rather than
+/// the pointer: past another item once the box's leading edge passes that
+/// item's middle, so where it was grabbed doesn't matter. Create one per drag.
+class ReorderDragPosition {
+  ReorderDragPosition({required this.box, required this.origin});
+
+  /// The dragged item's box when the press at [origin] began.
+  final CanvasRect box;
+  final CanvasPoint origin;
+
+  // Where the pointer was when the drag last moved the item, and which way.
+  ({double x, double y, bool forward})? _turn;
+
+  /// The item's insertion index among the [stationary] boxes, in list order,
+  /// for a pointer at [point]. [index] is the one it has now, and [scrolled]
+  /// how far the content scrolled under the drag.
+  int indexAt(
+    Iterable<CanvasRect> stationary,
+    CanvasPoint point,
+    ReorderOrientation orientation, {
+    required int index,
+    bool rtl = false,
+    CanvasPoint scrolled = (x: 0, y: 0),
+  }) {
+    final boxes = stationary.toList();
+    int at(double x, double y) =>
+        reorderDropIndex(boxes, (x: x, y: y), orientation, rtl: rtl);
+    final left = box.left + point.x - origin.x,
+        top = box.top + point.y - origin.y;
+    final width = box.right - box.left, height = box.bottom - box.top;
+    final centerX = left + width / 2, centerY = top + height / 2;
+    final edges = orientation == ReorderOrientation.vertical
+        ? (at(centerX, top), at(centerX, top + height))
+        : (at(left, centerY), at(left + width, centerY));
+    final back = math.min(edges.$1, edges.$2),
+        ahead = math.max(edges.$1, edges.$2);
+    final next = ahead > index && back < index
+        ? at(centerX, centerY)
+        : ahead > index
+        ? ahead
+        : math.min(back, index);
+    if (next == index) return index;
+    // Items still gliding or not yet rendered in their new places read as if
+    // the last move hadn't happened, so turning back waits for the pointer, or
+    // the content scrolling under it, to.
+    final forward = next > index;
+    final x = point.x + scrolled.x, y = point.y + scrolled.y;
+    if (_turn case final turn? when turn.forward != forward) {
+      final dx = (rtl ? -1 : 1) * (x - turn.x), dy = y - turn.y;
+      final along =
+          orientation == ReorderOrientation.vertical ||
+              orientation == ReorderOrientation.grid && dy.abs() >= height / 2
+          ? dy
+          : dx;
+      if ((forward ? along : -along) <= dragThreshold) return index;
+    }
+    _turn = (x: x, y: y, forward: forward);
+    return next;
+  }
 }
 
 int reorderGridColumns(Iterable<CanvasRect> boxes) {

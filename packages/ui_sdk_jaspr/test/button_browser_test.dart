@@ -239,4 +239,39 @@ void main() {
       expect(button.hasAttribute('data-pending'), false);
     },
   );
+
+  testClient("an app's tabindex replaces a button's and a toggle's own", (
+    tester,
+  ) async {
+    tester.pumpComponent(
+      div([
+        for (final (id, disabled, attributes) in [
+          ('own', false, const <String, String>{}),
+          ('own-disabled', true, const <String, String>{}),
+          ('app', false, const {'tabindex': '-1'}),
+          ('app-disabled', true, const {'tabindex': '0'}),
+        ])
+          SdkButton(
+            tag: 'div',
+            disabled: disabled,
+            attributes: {...attributes, 'id': id},
+            builder: (_) => .text(id),
+          ),
+        const SdkToggle(
+          id: 'mute',
+          tag: 'div',
+          attributes: {'tabindex': '-1'},
+          child: .text('Mute'),
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    String? stop(String id) =>
+        web.document.getElementById(id)!.getAttribute('tabindex');
+    expect(stop('own'), '0');
+    expect(stop('own-disabled'), '-1');
+    expect(stop('app'), '-1');
+    expect(stop('app-disabled'), '0');
+    expect(stop('mute'), '-1');
+  });
 }

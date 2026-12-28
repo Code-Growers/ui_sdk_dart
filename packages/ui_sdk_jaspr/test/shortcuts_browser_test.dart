@@ -388,4 +388,111 @@ void main() {
       expect(hits, 1);
     },
   );
+
+  bool press(String key, {web.Element? target, bool ctrl = false}) {
+    final event = web.KeyboardEvent(
+      'keydown',
+      web.KeyboardEventInit(
+        key: key,
+        ctrlKey: ctrl,
+        bubbles: true,
+        cancelable: true,
+      ),
+    );
+    (target ?? web.document.body!).dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  testClient('a page shares the steps of a sequence across its shortcuts', (
+    tester,
+  ) async {
+    final ran = <String>[];
+    final page = SdkShortcutRegistry()
+      ..register(ShortcutBinding('g then i', () => ran.add('inbox')))
+      ..register(ShortcutBinding('ctrl+k then s', () => ran.add('save')));
+    final panel = SdkShortcutRegistry()
+      ..register(ShortcutBinding('g', () => ran.add('go')))
+      ..register(ShortcutBinding('i', () => ran.add('info')));
+    tester.pumpComponent(
+      div([
+        SdkShortcutHost(registry: page),
+        SdkShortcutHost(registry: panel),
+        button(
+          id: 'handles',
+          events: {'keydown': (e) => e.preventDefault()},
+          [.text('Handles keys')],
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    expect(press('g'), isTrue);
+    expect(ran, isEmpty);
+    expect(press('i'), isTrue);
+    expect(ran, ['inbox']);
+    // A key that a control handles ends the sequence, and "g" runs.
+    press('g');
+    press('i', target: web.document.getElementById('handles'));
+    expect(ran, ['inbox', 'go']);
+    press('i');
+    expect(ran, ['inbox', 'go', 'info']);
+    // A first step held with a modifier is claimed from the browser.
+    expect(press('k', ctrl: true), isTrue);
+    press('s');
+    expect(ran.last, 'save');
+    press('g');
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    expect(ran.last, 'go');
+  });
+
+  testClient('triggers open on a sequence and leave out aria-keyshortcuts', (
+    tester,
+  ) async {
+    final dialog = DialogController<Object?, Object?>();
+    final popover = PopoverController<Object?, Object?>();
+    final menu = SdkMenuController(const [MenuEntry('copy', 'Copy')]);
+    tester.pumpComponent(
+      div([
+        SdkDialogTrigger(
+          id: 'dialog-trigger',
+          dialogId: 'dialog',
+          label: 'Dialog',
+          shortcut: 'g then d',
+          controller: dialog,
+        ),
+        SdkPopover(
+          id: 'popover',
+          trigger: 'Popover',
+          label: 'Popover',
+          triggerShortcut: 'g then p ctrl+p',
+          controller: popover,
+          content: (_) => const .text('Content'),
+        ),
+        SdkMenu(
+          id: 'menu',
+          label: 'Menu',
+          triggerShortcut: 'g then m',
+          controller: menu,
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    String? keys(String id) =>
+        web.document.getElementById(id)!.getAttribute('aria-keyshortcuts');
+    expect(keys('dialog-trigger'), isNull);
+    expect(keys('popover-trigger'), 'Control+P');
+    expect(keys('menu-trigger'), isNull);
+    press('g');
+    press('d');
+    expect(dialog.isOpen, isTrue);
+    expect(popover.isOpen, isFalse);
+    dialog.close();
+    press('g');
+    press('p');
+    expect(popover.isOpen, isTrue);
+    popover.close();
+    press('g');
+    press('m');
+    expect(menu.open, isTrue);
+    menu.setOpen(false);
+  });
 }

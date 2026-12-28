@@ -1,3 +1,10 @@
+## 0.1.0-dev.23
+
+- Shortcuts can be sequences, like `g then i`: press G, then I within a second. This works in `SdkShortcutHost`, menus, commands and trigger shortcuts, but not for toast regions. A shortcut on the keys a sequence starts with, like `g`, runs once the sequence can't follow anymore.
+- A dragged item in `SdkReorderList` moves past another once its edge passes that item's middle, wherever you grabbed it. It no longer jumps back while the others still glide to their places.
+- An agent that opens a modal can no longer write to a text input behind it in the next step. The step waits until the modal shows, and is then refused.
+- Includes the changes of `ui_sdk_core` 0.1.0-dev.25.
+
 ## 0.1.0-dev.22
 
 - **Breaking:** typing in a combobox or autocomplete highlights a match by default, so Enter chooses it instead of keeping the typed text. Set `autoHighlight: false` to keep the old behavior, like in a search field. A combobox with `allowCustomValue` highlights nothing unless you turn it on.

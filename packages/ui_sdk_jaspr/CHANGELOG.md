@@ -1,3 +1,8 @@
+## 0.1.0-dev.29
+
+- When a headless stepper has `item` or `trigger` parts but leaves some steps out, an agent asks before it enters or leaves one of those, since its mark can't be read. To let an agent go on without asking, render a part for each step. It can be hidden.
+- Includes the changes of `ui_sdk_core` 0.1.0-dev.28.
+
 ## 0.1.0-dev.28
 
 - When a step's panel in a stepper leaves while a field in it has focus, focus moves to the current step instead of falling to the page.

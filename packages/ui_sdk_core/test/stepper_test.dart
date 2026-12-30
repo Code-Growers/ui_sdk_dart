@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -166,6 +168,70 @@ void main() {
         expect(allowed.ok, isTrue);
         expect(asked, ['Leaves the order review']);
         expect(controller.value, isNot(initial));
+      });
+    }
+
+    test('that setValue names when it shows as the implicit first', () async {
+      final (:registry, :controller) = checkout();
+      final outcome = await registry.act([
+        AgentStep('Checkout', 'setValue', ['review']),
+      ]);
+      expect(outcome.status, AgentStatus.confirmationRequired);
+      expect(controller.value, isNull);
+    });
+
+    test('that an undo to the start enters', () async {
+      final (:registry, :controller) = checkout();
+      final asked = <String?>[];
+      final history = SdkHistory(
+        registry,
+        allow: (control, _) {
+          asked.add(control.confirm);
+          return false;
+        },
+      );
+      addTearDown(history.dispose);
+      final moved = await registry.act([
+        AgentStep('Checkout', 'next'),
+      ], allow: (_, _) => true);
+      expect(moved.ok, isTrue);
+      await history.undoSourceAsync(ChangeSource.agent);
+      expect(asked, ['Leaves the order review']);
+      expect(controller.value, 'ship');
+    });
+
+    for (final action in ['next', 'previous']) {
+      test('and a yes to $action counts only for the step it was', () async {
+        final registry = ObservationRegistry();
+        final controller = StepperController(
+          items: const [
+            StepperItem('a', 'A'),
+            StepperItem('b', 'B'),
+            StepperItem('review', 'Review', confirm: 'Order review'),
+            StepperItem('d', 'D'),
+            StepperItem('e', 'E'),
+          ],
+          initial: action == 'next' ? 'b' : 'd',
+          linear: false,
+        );
+        final instance = stepperPrimitive.create(
+          SdkStepperOptions(controller: controller),
+          observer: registry,
+          label: 'Checkout',
+        );
+        addTearDown(instance.dispose);
+        final answer = Completer<bool>();
+        final step = registry.act([
+          AgentStep('Checkout', action),
+        ], allow: (_, _) => answer.future);
+        await pumpEventQueue();
+        // The person goes to the review before they answer.
+        controller.setValue('review');
+        answer.complete(true);
+        final outcome = await step;
+        expect(outcome.status, AgentStatus.refused);
+        expect(outcome.message, contains('changed while $action waited'));
+        expect(controller.value, 'review');
       });
     }
 

@@ -141,18 +141,26 @@ class StepperApi {
     if (_context.mounted) _itemMark = confirm;
   }
 
-  /// An agent's step asks the step it enters and the one it leaves.
-  Iterable<String?> _stepConfirms(AgentStep step) sync* {
-    final from = controller.current;
+  /// The step an agent's step leaves and the one it enters, which can be the
+  /// same when it names the one that shows.
+  Set<String> _stepItems(AgentStep step) {
     final to = switch (step) {
       AgentStep(action: 'next') => controller.toward(1),
       AgentStep(action: 'previous') => controller.toward(-1),
       AgentStep(action: 'setValue', arguments: [final String key]) => key,
+      // An undo to the start, which shows the first step.
+      AgentStep(action: 'setValue', arguments: [null]) =>
+        controller.items.firstOrNull?.value,
       _ => null,
     };
-    if (to == null || to == from) return;
+    return to == null ? const {} : {?controller.current, to};
+  }
+
+  /// An agent's step asks the step it enters and the one it leaves.
+  Iterable<String?> _stepConfirms(AgentStep step) sync* {
+    final changes = _stepItems(step);
     for (final item in controller.items) {
-      if (item.value != from && item.value != to) continue;
+      if (!changes.contains(item.value)) continue;
       yield item.confirm;
       yield _itemMark?.call(item.value);
     }
@@ -187,6 +195,7 @@ final stepperPrimitive =
             api.setValue(args.first as String),
       },
       agentStepConfirms: (api, step) => api._stepConfirms(step),
+      agentStepItems: (api, step) => api._stepItems(step),
       parts: (context, api) {
         StepperController read() => api.controller;
         final item = PrimitiveSlot<String, StepperItemState>(

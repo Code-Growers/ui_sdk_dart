@@ -2822,6 +2822,9 @@ class ObservationRegistry {
     secret: control.secret,
     items: _shown([
       for (final item in _namedItems(control, step)) [item.value, item.label],
+      // A step that names nothing, like a stepper's `next`, is for the items
+      // it would change now.
+      if (step.arguments.isEmpty) ...?control._stepItems?.call(step),
     ]),
   );
 

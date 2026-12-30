@@ -1776,10 +1776,15 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     final owner = instance.context;
     api.bindItemConfirms((value) {
       final region = instance.surroundingConfirm?.call();
+      final parts = [
+        for (final slot in ['item', 'trigger']) ...elements(owner, slot),
+      ];
+      final own = parts.where((part) => part.key == value);
+      if (parts.isNotEmpty && own.isEmpty) {
+        return "Whether a step that isn't shown needs approval can't be read";
+      }
       final marks = {
-        for (final slot in ['item', 'trigger'])
-          for (final part in elements(owner, slot))
-            if (part.key == value) ?agentChoiceConfirm(part.el, region),
+        for (final part in own) ?agentChoiceConfirm(part.el, region),
       };
       return marks.isEmpty ? null : marks.join('; ');
     });

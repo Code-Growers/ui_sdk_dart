@@ -1,3 +1,8 @@
+## 0.1.0-dev.28
+
+- An agent also asks about a stepper's first step with `confirm` when the stepper has no value yet, and when an undo goes back to that step.
+- An agent's `next` or `previous` stops when the stepper moves to another step while a person decides about it. Before, it could go on from there.
+
 ## 0.1.0-dev.27
 
 - An agent's `press` with no arguments no longer presses a component named only by text from its row, like a link beside a row's one button. The step fails and gives the component's ref.

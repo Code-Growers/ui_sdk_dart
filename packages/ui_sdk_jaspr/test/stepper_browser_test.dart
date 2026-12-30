@@ -134,6 +134,69 @@ void main() {
     );
   }
 
+  // A hidden part says that its step has no mark. One left out says nothing.
+  for (final hidden in [false, true]) {
+    testClient(
+      'an agent asks about steps that authored parts leave out (hidden=$hidden)',
+      (tester) async {
+        final registry = ObservationRegistry();
+        final c = steps();
+        tester.pumpComponent(
+          SdkPrimitive(
+            definition: stepperPrimitive,
+            options: SdkStepperOptions(controller: c),
+            observer: registry,
+            observationLabel: 'Sign up',
+            builder: (_) => div([
+              for (final item in c.items)
+                if (hidden || c.current == item.value)
+                  SdkPrimitivePart(
+                    key: ValueKey(item.value),
+                    slot: 'item',
+                    properties: {'value': item.value},
+                    builder: (_) => div(
+                      attributes: {if (c.current != item.value) 'hidden': ''},
+                      [.text(item.title)],
+                    ),
+                  ),
+            ]),
+          ),
+        );
+        await pumpEventQueue();
+        final next = AgentStep('Sign up', 'next');
+        if (!hidden) {
+          final asked = await registry.act([next]);
+          expect(asked.status, AgentStatus.confirmationRequired);
+          expect(asked.message, contains("can't be read"));
+          expect(c.value, isNull);
+        }
+        final outcome = await registry.act([
+          next,
+        ], allow: hidden ? null : (_, _) => true);
+        expect(outcome.ok, isTrue);
+        expect(c.value, 'city');
+      },
+    );
+  }
+
+  for (final authored in [false, true]) {
+    testClient('an agent moves a stepper without marks (authored=$authored)', (
+      tester,
+    ) async {
+      final registry = ObservationRegistry();
+      final c = steps();
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: signUp(c, authored: authored),
+        ),
+      );
+      await pumpEventQueue();
+      expect((await registry.act([AgentStep('stepper', 'next')])).ok, isTrue);
+      expect(c.value, 'city');
+    });
+  }
+
   testClient('an agent asks a step marked in authored parts', (tester) async {
     final registry = ObservationRegistry();
     final c = steps();

@@ -1,6 +1,6 @@
-# Upstream review through 80d26d9
+# Upstream review through 15e4f4b
 
-The catalogue is now pinned at `80d26d9`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...80d26d9d109a6694fcc28cace045644d6eb91e00)
+The catalogue is now pinned at `15e4f4b`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...15e4f4b19f7c0f1efaa51ce092f0d967758267c9)
 
 ## Covered in Dart
 
@@ -458,3 +458,24 @@ Known differences:
 - An agent's look behind closed tabs opens them without following a link.
 - In Flutter only a text input counts as covered by a modal, so only its steps wait for one.
 - A tree that is reordered goes by the pointer, as before.
+
+## Upstream review through 15e4f4b
+
+This December 29, 2026 snapshot covers [8 commits on main](https://github.com/vercel-labs/ui/compare/80d26d9d109a6694fcc28cace045644d6eb91e00...15e4f4b19f7c0f1efaa51ce092f0d967758267c9) after `80d26d9`. Regenerating the catalogue and primitive schemas changed only the revision headers.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `05a8b4d1` | Enter on a link in Jaspr reports the keyboard as its source, also when the browser gives its click a click count, as Firefox does. Tests describe the click to `InputSource.classify`. |
+| `cc3daa9f` | When a step's panel leaves while something in it has focus, focus moves to the current step. This works in `SdkStepper` of both renderers and in authored Jaspr parts. Focus that went elsewhere stays there. |
+| `3903cc9b` | An agent's `press` with no arguments is refused when only the text of the component's row fits the name, and the message gives the component's ref. A press that names the row and the button's text now works on a Button too. It was refused before. |
+| `6e8358c7` | An agent's `next`, `previous` and `setValue` on a stepper ask about the step it enters and the one it leaves. `StepperItem.confirm` marks a step in both renderers, and `data-agent-confirm` marks an authored step in Jaspr. |
+| `2003aa2c` | An agent can't select an authored Jaspr tab that is inert, and doesn't follow a link tab that is inert or hidden. The tabs of an inert `SdkTabs` were already refused, with a new regression test. Flutter has no inert content. |
+| `15e4f4b1` | A Jaspr component with `display: contents` stays inert for an agent when only its value shows beside its inert controls. |
+
+Known differences:
+
+- Upstream's `agent.presses` finds the stepper around a button that is pressed through a dialog. In Dart the app lists a dialog's buttons as `AgentButton`s, so it sets `confirm` on the one that changes a marked step.
+- A Flutter `TextField` without `onEditingComplete` gives up focus itself before `onSubmitted` runs, so a step change from there leaves focus alone.
+- Authored Flutter stepper parts move focus themselves, as they do for `onFocus`.
+
+No Dart counterpart: Web Components roots with `display: contents` (`92052a72`) and the scroll area in upstream's drawer examples (`a9b49ee2`).

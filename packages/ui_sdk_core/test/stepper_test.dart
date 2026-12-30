@@ -116,4 +116,63 @@ void main() {
       expect(c.value, 'c');
     },
   );
+
+  group('an agent asks a marked step', () {
+    ({ObservationRegistry registry, StepperController controller}) checkout([
+      String? initial,
+    ]) {
+      final registry = ObservationRegistry();
+      final controller = StepperController(
+        items: const [
+          StepperItem('review', 'Review', confirm: 'Leaves the order review'),
+          StepperItem('ship', 'Ship'),
+          StepperItem('pay', 'Pay'),
+        ],
+        initial: initial,
+      );
+      final instance = stepperPrimitive.create(
+        SdkStepperOptions(controller: controller),
+        observer: registry,
+        label: 'Checkout',
+      );
+      addTearDown(instance.dispose);
+      return (registry: registry, controller: controller);
+    }
+
+    for (final (initial, action, arguments) in [
+      (null, 'next', const <Object?>[]),
+      (null, 'setValue', const ['ship']),
+      ('ship', 'previous', const <Object?>[]),
+      ('ship', 'setValue', const ['review']),
+    ]) {
+      test('that $action enters or leaves from $initial', () async {
+        final (:registry, :controller) = checkout(initial);
+        final step = AgentStep('Checkout', action, arguments);
+        final outcome = await registry.act([step]);
+        expect(outcome.status, AgentStatus.confirmationRequired);
+        expect(
+          outcome.message,
+          startsWith('Needs a person: "Leaves the order review"'),
+        );
+        expect(controller.value, initial);
+        final asked = <String?>[];
+        final allowed = await registry.act(
+          [step],
+          allow: (control, _) {
+            asked.add(control.confirm);
+            return true;
+          },
+        );
+        expect(allowed.ok, isTrue);
+        expect(asked, ['Leaves the order review']);
+        expect(controller.value, isNot(initial));
+      });
+    }
+
+    test('and moves between unmarked ones', () async {
+      final (:registry, :controller) = checkout('ship');
+      expect((await registry.act([AgentStep('Checkout', 'next')])).ok, isTrue);
+      expect(controller.value, 'pay');
+    });
+  });
 }

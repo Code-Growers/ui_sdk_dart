@@ -265,6 +265,14 @@ class TabsApi {
     _itemMark = confirm;
   }
 
+  bool Function(String value)? _inertItem;
+
+  /// The renderer says which tabs take no input on the page, like one in an
+  /// inert tab list. An agent can't select those.
+  void bindItemInert(bool Function(String value) isInert) {
+    if (_context.mounted) _inertItem = isInert;
+  }
+
   bool _isPrivate(String value) => _hiddenItem?.call(value) == true;
 
   /// What the selected item needs approved as a [step] replaces it, when
@@ -525,7 +533,7 @@ class TabsApi {
         AgentItem(
           item,
           _label?.call(item) ?? item,
-          disabled: !isEnabled(item),
+          disabled: !isEnabled(item) || _inertItem?.call(item) == true,
           confirm: _confirms[item],
         ),
   ];

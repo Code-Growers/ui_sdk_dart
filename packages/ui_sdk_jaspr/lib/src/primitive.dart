@@ -81,8 +81,9 @@ bool _shownOnPage(web.HTMLElement node) {
 }
 
 // Whether the page takes no input from an element. One with
-// `display: contents` has no box of its own, so its parts say. Its other
-// children, like a label beside inert controls, don't.
+// `display: contents` has no box of its own, so its parts say. One that only
+// shows the value says only when there is no other. Its other children, like a
+// label beside inert controls, don't.
 bool _inertOnPage(web.HTMLElement node) {
   if (!node.isConnected) return false;
   if (composedClosest(node, '[inert]') != null) return true;
@@ -90,14 +91,20 @@ bool _inertOnPage(web.HTMLElement node) {
   final parts = node.querySelectorAll(
     'a[href],button,input,select,textarea,[role],[tabindex],[data-slot]',
   );
-  var inert = false;
+  bool? controls, values;
   for (var i = 0; i < parts.length; i++) {
     final part = parts.item(i) as web.Element;
     if (part.getClientRects().length == 0) continue;
-    if (part.closest('[inert]') == null) return false;
-    inert = true;
+    final inert = part.closest('[inert]') != null;
+    if (part.matches('output,[role=status]')) {
+      values = inert && values != false;
+    } else if (inert) {
+      controls = true;
+    } else {
+      return false;
+    }
   }
-  return inert;
+  return controls ?? values ?? false;
 }
 
 /// Stops an agent's step on a text input that a modal dialog covers, also
@@ -515,6 +522,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         _bindSlider(api);
       } else if (instance.api case TabsApi api) {
         _bindTabs(api);
+      } else if (instance.api case StepperApi api) {
+        _bindStepper(api);
       } else if (instance.api case CheckboxGroupApi api) {
         _bindCheckboxGroup(api);
       } else if (instance.api case RadioGroupApi api) {

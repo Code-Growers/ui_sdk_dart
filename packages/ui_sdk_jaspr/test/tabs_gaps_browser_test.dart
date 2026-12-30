@@ -366,4 +366,101 @@ void main() {
     expect(changes, ['b']);
     expect(clicks, ['#b']);
   });
+
+  for (final link in [true, false]) {
+    testClient(
+      "an agent can't select an authored inert tab beside panels that take input (link=$link)",
+      (tester) async {
+        final clicks = followed();
+        final registry = ObservationRegistry();
+        late TabsApi tabs;
+        tester.pumpComponent(
+          SdkObservationScope(
+            registry: registry,
+            child: SdkPrimitive(
+              definition: tabsPrimitive,
+              observationLabel: 'Sections',
+              options: const SdkTabsOptions.declarative(
+                id: 'inert',
+                defaultValue: 'a',
+              ),
+              builder: (instance) {
+                tabs = instance.api;
+                return div([
+                  SdkDomPart(
+                    slot: 'list',
+                    tag: 'div',
+                    id: 'inert-list',
+                    attributes: const {'role': 'tablist', 'inert': ''},
+                    children: [
+                      for (final value in ['a', 'b'])
+                        SdkPrimitivePart(
+                          key: ValueKey(value),
+                          slot: 'tab',
+                          properties: {'value': value},
+                          builder: (_) => Component.element(
+                            tag: link ? 'a' : 'button',
+                            attributes: {
+                              if (link) 'href': '#$value',
+                              'role': 'tab',
+                            },
+                            events: {
+                              'click': (event) => instance.parts.tab
+                                  .resolve(value)
+                                  .press(event),
+                            },
+                            children: [.text(value.toUpperCase())],
+                          ),
+                        ),
+                    ],
+                  ),
+                  const Component.element(tag: 'input'),
+                ]);
+              },
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        Future<AgentResult> select() => registry.act([
+          AgentStep('Sections', 'setValue', ['b']),
+        ]);
+        final refused = await select();
+        expect(refused.ok, isFalse);
+        expect(
+          refused.message,
+          matches(RegExp(r'^"B" in Sections \(c\d+\) is disabled now\.$')),
+        );
+        expect(tabs.value, 'a');
+        expect(clicks, isEmpty);
+        // One that takes input but doesn't show is selected, not followed.
+        _el('inert-list').removeAttribute('inert');
+        _el('inert-list').setAttribute('style', 'display:none');
+        expect((await select()).ok, isTrue);
+        expect(tabs.value, 'b');
+        expect(clicks, isEmpty);
+      },
+    );
+  }
+
+  testClient("an agent can't select a tab of an inert finished tab list", (
+    tester,
+  ) async {
+    final clicks = followed();
+    final registry = ObservationRegistry();
+    final c = TabsController(['a', 'b'], initial: 'a');
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: _tabs(c, tabHref: (v) => '#$v'),
+      ),
+    );
+    await pumpEventQueue();
+    _el('t').querySelector('[role=tablist]')!.setAttribute('inert', '');
+    final result = await registry.act([
+      AgentStep(_ref(registry), 'setValue', ['b']),
+    ]);
+    expect(result.ok, isFalse);
+    expect(c.selected, 'a');
+    expect(clicks, isEmpty);
+  });
 }

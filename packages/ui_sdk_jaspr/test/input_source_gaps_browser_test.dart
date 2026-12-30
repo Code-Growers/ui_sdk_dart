@@ -95,6 +95,18 @@ void main() {
     );
   });
 
+  test('Enter on a link is the keyboard when its click has a click count', () {
+    ChangeSource click({required bool fromKeyTarget}) => InputSource.classify(
+      type: 'click',
+      mouse: true,
+      detail: 1,
+      fromKeyTarget: fromKeyTarget,
+    );
+    expect(click(fromKeyTarget: true), ChangeSource.keyboard);
+    // With no key behind it, it takes the last press's kind.
+    expect(click(fromKeyTarget: false), ChangeSource.mouse);
+  });
+
   test('a pointer with no size and no pressure is made up, so virtual', () {
     expect(
       InputSource.classify(

@@ -280,6 +280,27 @@ void main() {
   }
 
   test(
+    "a press by row text behind a closed tab opens it, and is refused with the button's ref",
+    () async {
+      final agent = ObservationRegistry();
+      final settings = await mountSettings(agent, members: 1, removable: true);
+      final refused = await agent.act([AgentStep('Member 1 Admin', 'press')]);
+      expect(refused.status, AgentStatus.refused);
+      expect(
+        refused.message,
+        matches(
+          RegExp(
+            r'^"Member 1 Admin" is text on the row of (c\d+) Remove '
+            r'\(Member 1 Admin\).*, not its name\. '
+            r'To press it, use its ref, \1\.',
+          ),
+        ),
+      );
+      expect(settings.tabs.api.value, 'members');
+    },
+  );
+
+  test(
     'a name two closed sections share is refused, with the sections, and opening one first finds it',
     () async {
       final agent = ObservationRegistry();

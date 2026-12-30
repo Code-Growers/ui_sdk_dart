@@ -492,6 +492,33 @@ void main() {
         ),
       );
     });
+
+    test(
+      "a press with nothing but text from a button's row is refused, and names the button's ref",
+      () async {
+        final archive = mountButton('Archive');
+        archive.binding.surroundingRow = () => 'Example guide';
+        final ref = registry.snapshot().single.ref;
+        final refused = await registry.act([
+          AgentStep('Example guide', 'press'),
+        ]);
+        expect(refused.status, AgentStatus.refused);
+        expect(
+          refused.message,
+          '"Example guide" is text on the row of $ref Archive (Example guide), '
+          'not its name. To press it, use its ref, $ref.',
+        );
+        expect(archive.presses, isEmpty);
+        for (final step in [
+          AgentStep('Example guide', 'press', ['Archive']),
+          AgentStep(ref, 'press'),
+          AgentStep('archive', 'press'),
+        ]) {
+          expect((await registry.act([step])).ok, isTrue);
+        }
+        expect(archive.presses, hasLength(3));
+      },
+    );
   });
 
   group('agent refs', () {

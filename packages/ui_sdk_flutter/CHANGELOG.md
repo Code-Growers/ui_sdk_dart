@@ -1,3 +1,9 @@
+## 0.1.0-dev.24
+
+- When a step's panel in `SdkStepper` leaves while a field in it has focus, focus moves to the current step.
+- An agent asks before it enters or leaves a step with `StepperItem.confirm`.
+- Includes the changes of `ui_sdk_core` 0.1.0-dev.27.
+
 ## 0.1.0-dev.23
 
 - Shortcuts can be sequences, like `g then i`: press G, then I within a second. This works in `SdkShortcutHost`, menus, commands and trigger shortcuts, but not for toast regions. A shortcut on the keys a sequence starts with, like `g`, runs once the sequence can't follow anymore.

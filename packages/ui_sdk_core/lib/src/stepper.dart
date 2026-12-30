@@ -29,9 +29,13 @@ class StepperItem {
     this.description,
     this.disabled = false,
     this.completed = false,
+    this.confirm,
   });
   final String value, title;
   final String? description;
+
+  /// What a person must approve before an agent enters or leaves this step, like "Leaves the order review".
+  final String? confirm;
   final bool disabled, completed;
 }
 
@@ -152,8 +156,11 @@ class StepperController with ControllerNotifications {
       _move(1, reason);
   bool previous({StepperReason reason = StepperReason.imperative}) =>
       _move(-1, reason);
+
+  /// The step [next] (1) or [previous] (-1) would go to now, or null.
+  String? toward(int by) => _neighbor(by, _currentFor(_latest.value));
   bool _move(int by, StepperReason reason) {
-    final target = _neighbor(by, _currentFor(_latest.value));
+    final target = toward(by);
     return target != null && setValue(target, reason: reason);
   }
 

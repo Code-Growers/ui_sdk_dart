@@ -1,3 +1,12 @@
+## 0.1.0-dev.27
+
+- An agent's `press` with no arguments no longer presses a component named only by text from its row, like a link beside a row's one button. The step fails and gives the component's ref.
+- An agent can press a button by its row and its text, like `AgentStep('Jane Doe', 'press', ['Remove'])`. On a plain button this was refused before.
+- Add `confirm` to `StepperItem`, for a step that an agent enters or leaves only once a person approves it. For a renderer of your own, `StepperApi.bindItemConfirms` reads such marks from the page.
+- Add `StepperController.toward`, the step that `next` or `previous` would go to.
+- Add `TabsApi.bindItemInert`, with which a renderer says which tabs take no input. An agent can't select those.
+- Follow Vercel UI SDK at revision `15e4f4b`.
+
 ## 0.1.0-dev.26
 
 - Typing in a combobox that highlights the first match filters its options once per letter instead of up to three times. Long lists respond faster.

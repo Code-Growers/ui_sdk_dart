@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/services.dart';
@@ -30,6 +31,19 @@ class SdkStepper extends StatefulWidget {
 class _StepperState extends State<SdkStepper> {
   final nodes = <String, FocusNode>{};
   StepperController get controller => widget.controller;
+  bool leaving = false;
+  @override
+  void activate() {
+    super.activate();
+    leaving = false;
+  }
+
+  @override
+  void deactivate() {
+    leaving = true;
+    super.deactivate();
+  }
+
   @override
   void dispose() {
     for (final node in nodes.values) {
@@ -124,6 +138,16 @@ class _StepperState extends State<SdkStepper> {
     );
   }
 
+  // A field whose panel leaves with its step, like after a form's submit,
+  // hands focus to the step that holds the tab stop.
+  void recoverFocus() {
+    if (!mounted) return;
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused == null || focused is FocusScopeNode) {
+      nodes[controller.tabStop]?.requestFocus();
+    }
+  }
+
   Widget action(String label, StepperButtonState state) => SdkActionControl(
     button: true,
     focusableWhenDisabled: true,
@@ -176,10 +200,14 @@ class _StepperState extends State<SdkStepper> {
                     key: ValueKey(item.value),
                     visible: controller.current == item.value,
                     maintainState: widget.keepMounted,
-                    child: Semantics(
-                      container: true,
-                      label: item.title,
-                      child: buildPanel(item),
+                    child: _StepPanel(
+                      stays: () => !leaving,
+                      onFocusLost: recoverFocus,
+                      child: Semantics(
+                        container: true,
+                        label: item.title,
+                        child: buildPanel(item),
+                      ),
                     ),
                   ),
             Row(
@@ -197,4 +225,53 @@ class _StepperState extends State<SdkStepper> {
       );
     },
   );
+}
+
+/// Tells when a panel leaves while something in it has focus.
+class _StepPanel extends StatefulWidget {
+  const _StepPanel({
+    required this.stays,
+    required this.onFocusLost,
+    required this.child,
+  });
+
+  /// Whether the stepper stays as the panel leaves.
+  final bool Function() stays;
+  final VoidCallback onFocusLost;
+  final Widget child;
+  @override
+  State<_StepPanel> createState() => _StepPanelState();
+}
+
+class _StepPanelState extends State<_StepPanel> {
+  final node = FocusNode(canRequestFocus: false, skipTraversal: true);
+  bool held = false;
+  @override
+  void deactivate() {
+    held = node.hasFocus && widget.stays();
+    // Flutter would give focus back to what had it before, like an old step.
+    // What the next panel focused already keeps it.
+    final next = node.enclosingScope?.focusedChild;
+    if (held && (next == null || node.descendants.contains(next))) {
+      node.unfocus();
+    }
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    if (held) {
+      final lost = widget.onFocusLost;
+      // What the next panel focuses as it mounts comes first.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => scheduleMicrotask(lost),
+      );
+    }
+    node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: node, includeSemantics: false, child: widget.child);
 }

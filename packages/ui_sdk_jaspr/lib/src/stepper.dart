@@ -2,6 +2,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'dom_part.dart';
 import 'input_source.dart';
 import 'primitive.dart';
 
@@ -168,14 +169,15 @@ class SdkStepper extends StatelessComponent {
           if (panelBuilder case final buildPanel?)
             for (final item in controller.items)
               if (keepMounted || controller.current == item.value)
-                Component.element(
-                  tag: 'div',
+                SdkDomPart(
                   key: ValueKey(item.value),
+                  slot: 'panel',
+                  dataSlot: 'stepper-panel',
+                  tag: 'div',
+                  id: partId('panel', item.value),
                   attributes: {
-                    'id': partId('panel', item.value),
                     'role': 'group',
                     'aria-labelledby': partId('title', item.value),
-                    'data-slot': 'stepper-panel',
                     'data-orientation': orientation,
                     if (controller.current != item.value) 'hidden': '',
                   },

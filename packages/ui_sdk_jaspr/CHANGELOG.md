@@ -1,3 +1,12 @@
+## 0.1.0-dev.28
+
+- When a step's panel in a stepper leaves while a field in it has focus, focus moves to the current step instead of falling to the page.
+- An agent asks before it enters or leaves a step with `StepperItem.confirm`, or a headless one with `data-agent-confirm`.
+- An agent can't select an inert tab in headless tabs, and doesn't follow the link of a tab that is hidden.
+- An agent can't change a component with `display: contents` whose controls are all inert when only its value shows beside them, like a slider's.
+- Enter on a link has the keyboard as its source in Firefox too. Before, it took the source of the last pointer.
+- Includes the changes of `ui_sdk_core` 0.1.0-dev.27. An agent's `press` that names only text from a button's row is now refused.
+
 ## 0.1.0-dev.27
 
 - Shortcuts can be sequences, like `g then i`: press G, then I within a second. This works in `SdkShortcutHost`, menus, commands and trigger shortcuts, but not for toast regions. A shortcut on the keys a sequence starts with, like `g`, runs once the sequence can't follow anymore.

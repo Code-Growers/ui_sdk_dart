@@ -160,8 +160,9 @@ class InputSource {
     }
     if (type.startsWith('touch')) return ChangeSource.touch;
     if (type == 'click' && (mouse || pointerType != null)) {
-      if (detail > 0) return _lastPointer;
-      return fromKeyTarget ? ChangeSource.keyboard : ChangeSource.virtual;
+      // Firefox gives Enter on a link a click count of 1.
+      if (fromKeyTarget) return ChangeSource.keyboard;
+      return detail > 0 ? _lastPointer : ChangeSource.virtual;
     }
     if (pointerType != null && pointerType.isNotEmpty) {
       return _pointerKind(

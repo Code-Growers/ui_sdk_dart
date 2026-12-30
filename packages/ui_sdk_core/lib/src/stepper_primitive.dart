@@ -1,3 +1,4 @@
+import 'observation.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';
 import 'stepper.dart';
@@ -132,6 +133,31 @@ class StepperApi {
     if (_context.mounted) controller.focus();
   }
 
+  String? Function(String value)? _itemMark;
+
+  /// Reads what a person must approve before an agent enters or leaves a step,
+  /// by the renderer's marks. It counts beside [StepperItem.confirm].
+  void bindItemConfirms(String? Function(String value) confirm) {
+    if (_context.mounted) _itemMark = confirm;
+  }
+
+  /// An agent's step asks the step it enters and the one it leaves.
+  Iterable<String?> _stepConfirms(AgentStep step) sync* {
+    final from = controller.current;
+    final to = switch (step) {
+      AgentStep(action: 'next') => controller.toward(1),
+      AgentStep(action: 'previous') => controller.toward(-1),
+      AgentStep(action: 'setValue', arguments: [final String key]) => key,
+      _ => null,
+    };
+    if (to == null || to == from) return;
+    for (final item in controller.items) {
+      if (item.value != from && item.value != to) continue;
+      yield item.confirm;
+      yield _itemMark?.call(item.value);
+    }
+  }
+
   bool setValue(String key) => _context.mounted && controller.setValue(key);
   bool next() => _context.mounted && controller.next();
   bool previous() => _context.mounted && controller.previous();
@@ -160,6 +186,7 @@ final stepperPrimitive =
             args.first is String &&
             api.setValue(args.first as String),
       },
+      agentStepConfirms: (api, step) => api._stepConfirms(step),
       parts: (context, api) {
         StepperController read() => api.controller;
         final item = PrimitiveSlot<String, StepperItemState>(

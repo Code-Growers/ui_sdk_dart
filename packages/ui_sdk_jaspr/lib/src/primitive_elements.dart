@@ -1739,7 +1739,12 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     api.bindFocusHandler((value) => tab(value)?.focus());
     api.bindFollowHandler((value) {
       final el = tab(value);
-      if (el?.matches('a[href]') == true) el!.click();
+      // One a person can't reach isn't followed.
+      if (el != null && el.matches('a[href]') && pageShows(el)) el.click();
+    });
+    api.bindItemInert((value) {
+      final el = tab(value);
+      return el != null && composedClosest(el, '[inert]') != null;
     });
     web.HTMLElement? revealed;
     void changed() => context.binding.addPostFrameCallback(() {
@@ -1765,6 +1770,74 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       final label = nativeAccessibleName(el);
       return label.isEmpty ? null : label;
     });
+  }
+
+  void _bindStepper(StepperApi api) {
+    final owner = instance.context;
+    api.bindItemConfirms((value) {
+      final region = instance.surroundingConfirm?.call();
+      final marks = {
+        for (final slot in ['item', 'trigger'])
+          for (final part in elements(owner, slot))
+            if (part.key == value) ?agentChoiceConfirm(part.el, region),
+      };
+      return marks.isEmpty ? null : marks.join('; ');
+    });
+
+    // A field whose panel leaves with its step, like after a form's submit,
+    // hands focus to the step that holds the tab stop.
+    final recovery = FocusRecovery<void, web.HTMLElement>(
+      fallback: (_) {
+        if (!owner.mounted) return null;
+        final stop = api.controller.tabStop;
+        final trigger = elements(
+          owner,
+          'trigger',
+        ).where((part) => part.key == stop).firstOrNull?.el;
+        if (trigger == null) api.focus();
+        return trigger;
+      },
+      activeElement: () {
+        final active = deepFocusedElement(web.document.activeElement);
+        return active == web.document.body ? null : active;
+      },
+      contains: (element, node) =>
+          node != null && element.contains(node as web.Node),
+      focusElement: (element) => element.focus(),
+      isConnected: (node) => (node as web.Node).isConnected,
+    );
+    final panels = <web.HTMLElement, void Function()>{};
+    void report(web.Event event, void Function(web.HTMLElement panel) tell) {
+      final target = event.composedPath().toDart.firstOrNull as web.Node?;
+      panels.keys.where((el) => el.contains(target)).forEach(tell);
+    }
+
+    final focusIn = ((web.Event event) {
+      report(event, recovery.focusIn);
+    }).toJS;
+    final focusOut = ((web.Event event) {
+      report(event, recovery.focusOut);
+    }).toJS;
+    web.document.addEventListener('focusin', focusIn);
+    web.document.addEventListener('focusout', focusOut);
+    owner.onDispose(() {
+      web.document.removeEventListener('focusin', focusIn);
+      web.document.removeEventListener('focusout', focusOut);
+    });
+
+    _bindSurroundingFieldset();
+    final fieldset = syncRenderedRoot!;
+    syncRenderedRoot = () {
+      fieldset();
+      if (!owner.mounted || !mounted) return;
+      final now = {for (final part in elements(owner, 'panel')) part.el};
+      for (final el in panels.keys.toSet().difference(now)) {
+        panels.remove(el)!();
+      }
+      for (final el in now) {
+        panels[el] ??= recovery.bind(el, '', null);
+      }
+    };
   }
 
   void _bindCheckboxGroup(CheckboxGroupApi api) {

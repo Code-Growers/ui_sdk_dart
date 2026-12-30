@@ -3216,6 +3216,34 @@ class ObservationRegistry {
     if (control._blocked case final why?) {
       return _refuseUnavailable(control, why);
     }
+    // A press with nothing but text from a component's row may name something
+    // beside it, like a link, so it presses nothing.
+    if (step.action == 'press' &&
+        step.arguments.isEmpty &&
+        step.ref != control.ref) {
+      final words = _agentWords(_foldAgentText(step.ref));
+      bool holds(String? text) =>
+          _agentWords(_foldAgentText(text ?? '')).contains(words);
+      if (words.trim().isNotEmpty &&
+          holds(control.row) &&
+          !holds(control.label)) {
+        _stepMessage =
+            '"${step.ref}" is text on the row of ${_placed(control)}, not its '
+            'name. To press it, use its ref, ${control.ref}.';
+        return AgentStatus.refused;
+      }
+    }
+    // Beside a row's name, a Button's own text presses it.
+    if (text != null &&
+        control.component == 'button' &&
+        !control.secret &&
+        control._currentButtons == null) {
+      final words = _agentWords(_foldAgentText(text));
+      if (words.trim().isNotEmpty &&
+          _agentWords(_foldAgentText(control.label ?? '')).contains(words)) {
+        step = AgentStep(step.ref, step.action);
+      }
+    }
     if (_cancelledNow) return _cancelStep(control, step);
     var action = step.action;
     // A value that names a button on a component with only buttons, like a

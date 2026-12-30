@@ -1631,4 +1631,53 @@ void main() {
       expect(c.value, ['b']);
     },
   );
+
+  testClient(
+    'an agent leaves a display: contents slider alone while its controls are inert beside its value',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final c = SliderController(initial: [20]);
+      tester.pumpComponent(
+        SdkPrimitive(
+          definition: sliderPrimitive,
+          options: SdkSliderOptions(controller: c),
+          observer: registry,
+          observationLabel: 'Volume',
+          builder: (_) => const SdkDomPart(
+            slot: 'root',
+            tag: 'div',
+            attributes: {'style': 'display:contents'},
+            children: [
+              SdkDomPart(
+                slot: 'value',
+                tag: 'output',
+                children: [Component.text('20')],
+              ),
+              Component.element(
+                tag: 'div',
+                id: 'controls',
+                attributes: {'inert': ''},
+                children: [
+                  SdkDomPart(
+                    slot: 'control',
+                    tag: 'div',
+                    children: [Component.text('Track')],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      Future<AgentStatus> set() async => (await registry.act([
+        AgentStep('Volume', 'setValue', [80]),
+      ])).status;
+      expect(await set(), AgentStatus.covered);
+      expect(c.values, [20]);
+      web.document.getElementById('controls')!.removeAttribute('inert');
+      expect(await set(), AgentStatus.completed);
+      expect(c.values, [80]);
+    },
+  );
 }

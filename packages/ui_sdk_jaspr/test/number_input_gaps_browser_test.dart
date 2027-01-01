@@ -233,4 +233,31 @@ void main() {
     await pumpEventQueue();
     expect(c.text, '1,000');
   });
+
+  // number-input.spec.ts
+  testClient('a controlled field keeps the caret after a step', (tester) async {
+    late final NumberInputController controlled;
+    controlled = NumberInputController(
+      initial: 1,
+      controlled: true,
+      onChange: (change) =>
+          Future<void>(() => controlled.syncValue(change.value)),
+    );
+    tester.pumpComponent(
+      SdkNumberInput(id: 'caret', label: 'Quantity', controller: controlled),
+    );
+    await pumpEventQueue();
+    final editor = web.document.getElementById('caret')! as web.HTMLInputElement
+      ..focus()
+      ..setSelectionRange(1, 1);
+    editor.dispatchEvent(
+      web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(key: 'ArrowUp', bubbles: true, cancelable: true),
+      ),
+    );
+    await pumpEventQueue();
+    expect(editor.value, '2');
+    expect((editor.selectionStart, editor.selectionEnd), (1, 1));
+  });
 }

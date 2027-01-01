@@ -1,3 +1,8 @@
+## 0.1.0-dev.25
+
+- Left and Right in `SdkMenubar` go through all its menus. Before, they stopped at the menu next to the one opened first.
+- Includes the changes of `ui_sdk_core` 0.1.0-dev.28 and 0.1.0-dev.29.
+
 ## 0.1.0-dev.24
 
 - When a step's panel in `SdkStepper` leaves while a field in it has focus, focus moves to the current step.

@@ -16,6 +16,11 @@ class InputSource {
   static Timer? _forgetKey, _forgetPointer;
   static bool _keyboardFocus = false, _usingKeyboard = false;
   bool get focusFromKeyboard => _keyboardFocus;
+  static web.Element? _pressed;
+
+  /// What was pressed last, until a key is used. Safari doesn't focus a button
+  /// it presses, so this stands in for focus there.
+  static web.Element? get lastPressed => _pressed;
   static final _blur = ((web.Event event) {
     if (event.target == event.currentTarget) _keyboardFocus = false;
   }).toJS;
@@ -31,6 +36,7 @@ class InputSource {
         _forgetKey = Timer(Duration.zero, () => _keyTarget = null);
       }
       if (event.type == 'keyup') return;
+      _pressed = null;
       if (key.key == 'Tab' ||
           (!key.altKey &&
               !key.ctrlKey &&
@@ -40,6 +46,10 @@ class InputSource {
       }
     } else {
       _keyboardFocus = false;
+      final target = event.composedPath().toDart.firstOrNull;
+      _pressed = target != null && target.isA<web.Element>()
+          ? target as web.Element
+          : null;
     }
     if (!event.isTrusted) return;
     _usingKeyboard = _keyboardFocus;
@@ -89,6 +99,7 @@ class InputSource {
     _forgetKey?.cancel();
     _forgetKey = null;
     _keyTarget = null;
+    _pressed = null;
     _lastPointer = ChangeSource.mouse;
   }
 

@@ -121,7 +121,12 @@ class _IndicatorState extends State<SelectionIndicator> {
     resize?.observe(list);
     final items = list.querySelectorAll(component.item);
     for (var i = 0; i < items.length; i++) {
-      resize?.observe(items.item(i) as web.Element);
+      // An item's padding moves the items after it and changes only its
+      // border box. The list's padding may change only its content box.
+      resize?.observe(
+        items.item(i) as web.Element,
+        web.ResizeObserverOptions(box: 'border-box'),
+      );
     }
     measure();
   }

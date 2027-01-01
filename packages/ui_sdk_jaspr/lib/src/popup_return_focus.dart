@@ -5,6 +5,8 @@ import 'package:universal_web/web.dart' as web;
 
 import 'dom_tree.dart';
 import 'dialog_layer.dart' show PopupFocusOrder;
+import 'focusable_descendants.dart';
+import 'input_source.dart';
 import 'popup_focus.dart' show popupTabStops;
 
 typedef _Caret = ({web.Range range, bool backward});
@@ -25,15 +27,25 @@ class PopupReturnPath {
   void open({required bool preferBefore}) {
     _steps.clear();
     final active = deepFocusedElement(web.document.activeElement);
-    _before =
-        active != null &&
-            active.isA<web.HTMLElement>() &&
-            active != web.document.body
+    _before = active == null || active == web.document.body
+        // An item that closed its menu left its own target.
+        ? (_lastClosed == null ? _pressed() : null)
+        : active.isA<web.HTMLElement>()
         ? active as web.HTMLElement
         : null;
-    _parent = _ownerOf(active);
+    _parent = _ownerOf(_before ?? active);
     _lastTarget = _parent == null ? _lastClosed : null;
     _beforeFirst = preferBefore;
+  }
+
+  // Safari leaves focus on the page when it presses a button.
+  static web.HTMLElement? _pressed() {
+    final pressed = InputSource.lastPressed;
+    if (pressed == null || !pressed.isConnected) return null;
+    final focusable = composedClosest(pressed, FocusableDescendants.focusables);
+    return focusable != null && focusable.isA<web.HTMLElement>()
+        ? focusable as web.HTMLElement
+        : null;
   }
 
   PopupReturnPath? _ownerOf(web.Element? node) {

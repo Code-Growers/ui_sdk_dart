@@ -1,3 +1,10 @@
+## 0.1.0-dev.30
+
+- A dialog, drawer, popover, menu, select or date picker that a plain button opens from code gives focus back to that button in Safari when it closes.
+- A headless textarea with `autoResize` grows with its text in browsers that support `field-sizing`, like Chrome. Before, it grew only in the others.
+- The indicator of tabs, segmented controls and navigation menus follows its item when an item's padding changes.
+- Includes the changes of `ui_sdk_core` 0.1.0-dev.29.
+
 ## 0.1.0-dev.29
 
 - When a headless stepper has `item` or `trigger` parts but leaves some steps out, an agent asks before it enters or leaves one of those, since its mark can't be read. To let an agent go on without asking, render a part for each step. It can be hidden.

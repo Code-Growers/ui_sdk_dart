@@ -1414,6 +1414,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       _ => null,
     };
     MeasuredTextarea? sizing;
+    var fitted = false;
     web.HTMLElement? bound;
 
     // A password stays private while its page shows it as text.
@@ -1442,8 +1443,15 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       if (el != null && el.isA<web.HTMLTextAreaElement>()) {
         final area = el as web.HTMLTextAreaElement;
         if (area.value != api.value) area.value = api.value;
-        if (!api.options.autoResize ||
-            web.CSS.supports('field-sizing', 'content')) {
+        final sizesItself = web.CSS.supports('field-sizing', 'content');
+        if (sizesItself && api.options.autoResize) {
+          area.style.setProperty('field-sizing', 'content');
+          fitted = true;
+        } else if (fitted) {
+          area.style.removeProperty('field-sizing');
+          fitted = false;
+        }
+        if (!api.options.autoResize || sizesItself) {
           sizing?.dispose();
           sizing = null;
         } else if (sizing?.area != area) {

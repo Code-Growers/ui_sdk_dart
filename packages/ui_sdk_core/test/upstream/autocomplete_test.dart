@@ -229,4 +229,44 @@ void main() {
       ['Coca-Cola 2 L', 'Coca-Cola Zero 2 L'],
     );
   });
+
+  for (final typed in ['', 'b']) {
+    test(
+      'every suggestion shows again after a pick the owner emptied, typed "$typed"',
+      () async {
+        late final AutocompleteController c;
+        final picked = <String>[];
+        c = AutocompleteController(
+          const [
+            SelectOption('apple', 'Apple'),
+            SelectOption('banana', 'Banana'),
+            SelectOption('cherry', 'Cherry'),
+          ],
+          controlledValue: '',
+          onQueryChange: (change) {
+            final choosing = change.reason == SuggestionReason.choose;
+            if (choosing) picked.add(change.value);
+            // The owner renders after the change.
+            Future(() => c.syncValue(choosing ? '' : change.value));
+          },
+        );
+        addTearDown(c.dispose);
+        if (typed.isEmpty) {
+          c.show();
+        } else {
+          c.edit(typed, insertionAtEnd: true);
+        }
+        await pumpEventQueue();
+        expect(c.choose('banana'), isTrue);
+        await pumpEventQueue();
+        expect(picked, ['Banana']);
+        expect(c.query, '');
+        c.handleKey('ArrowDown');
+        expect(
+          [for (final o in c.visible) o.label],
+          ['Apple', 'Banana', 'Cherry'],
+        );
+      },
+    );
+  }
 }

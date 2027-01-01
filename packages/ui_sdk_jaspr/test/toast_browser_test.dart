@@ -256,4 +256,29 @@ void main() {
       },
     );
   }
+
+  // angular toast.test.ts
+  testClient('a description that an update brings describes the toast', (
+    tester,
+  ) async {
+    final queue = Toaster();
+    final id = queue.show('Uploading', persistent: true);
+    tester.pumpComponent(SdkToastRegion(id: 'late', toaster: queue));
+    await pumpEventQueue();
+    final toast = web.document.querySelector('[data-slot="toast-root"]')!;
+    String? described() => toast.getAttribute('aria-describedby');
+    expect(described(), isNull);
+    queue.update(id, title: 'Uploaded', description: 'report.pdf, 2 MB');
+    await pumpEventQueue();
+    expect(
+      web.document.getElementById(described()!)!.textContent,
+      'report.pdf, 2 MB',
+    );
+    expect(
+      web.document
+          .getElementById(toast.getAttribute('aria-labelledby')!)!
+          .textContent,
+      'Uploaded',
+    );
+  });
 }

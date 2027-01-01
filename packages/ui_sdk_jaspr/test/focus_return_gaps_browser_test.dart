@@ -644,4 +644,64 @@ void main() {
       );
     }
   }
+
+  // drawer.spec.ts
+  for (final kind in _kinds) {
+    testClient(
+      'closing returns focus to the button that opened it from code, though pressing it left focus on the page, as in Safari ($kind)',
+      (tester) async {
+        final popup = _Popup(kind);
+        _mount(
+          tester,
+          popup,
+          also: [
+            button(
+              id: 'open',
+              events: {'click': (_) => popup.setOpen(true)},
+              [
+                span(id: 'label', [.text('Open')]),
+              ],
+            ),
+          ],
+        );
+        await pumpEventQueue();
+        void press() {
+          (web.document.activeElement as web.HTMLElement?)?.blur();
+          _el('label')
+            ..dispatchEvent(
+              web.PointerEvent(
+                'pointerdown',
+                web.PointerEventInit(bubbles: true, pointerType: 'mouse'),
+              ),
+            )
+            ..click();
+        }
+
+        press();
+        await _settle();
+        expect(popup.isOpen, isTrue);
+        popup.setOpen(false);
+        await _settle();
+        expect(web.document.activeElement?.id, 'open');
+
+        // A key ends the press, so focus on the page has nowhere to go back to.
+        press();
+        await _settle();
+        popup.setOpen(false);
+        await _settle();
+        _el('open').blur();
+        web.document.body!.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: 'k', bubbles: true),
+          ),
+        );
+        popup.setOpen(true);
+        await _settle();
+        popup.setOpen(false);
+        await _settle();
+        expect(web.document.activeElement?.id, isNot('open'));
+      },
+    );
+  }
 }

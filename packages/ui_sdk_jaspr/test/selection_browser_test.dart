@@ -394,6 +394,43 @@ void main() {
   );
 
   testClient(
+    'the indicator follows the selected tab when the tabs\' padding changes in a list of fixed width',
+    (tester) async {
+      final c = TabsController(['a', 'b'], initial: 'b');
+      tester.pumpComponent(
+        SdkTabs(
+          id: 'padded',
+          label: 'Letters',
+          controller: c,
+          tabLabel: (v) => 'Letter $v',
+          panel: (v) => span([.text(v)]),
+        ),
+      );
+      await pumpEventQueue();
+      final tabs = [
+        for (final v in ['a', 'b'])
+          web.document.getElementById('padded-tab-$v') as web.HTMLElement,
+      ];
+      tabs.first.parentElement!.setAttribute('style', 'width:600px');
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      final indicator =
+          web.document.getElementById('padded-indicator') as web.HTMLElement;
+      double side(String name) => double.parse(
+        indicator.style
+            .getPropertyValue('--active-tab-$name')
+            .replaceAll('px', ''),
+      );
+      final before = side('left');
+      for (final tab in tabs) {
+        tab.style.paddingInline = '20px';
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(side('left'), greaterThan(before + 10));
+      expect(side('width'), closeTo(tabs.last.offsetWidth, 1));
+    },
+  );
+
+  testClient(
     'search stays focused through empty results and restores the trigger after selection',
     (tester) async {
       final c = SelectController([

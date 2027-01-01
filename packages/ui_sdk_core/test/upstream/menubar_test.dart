@@ -64,4 +64,17 @@ void main() {
       expect(bar.open, isNull);
     },
   );
+
+  test('moving starts from the open menu, whichever trigger took focus', () {
+    final list = entries()
+      ..add(MenubarEntry('view', 'View', SdkMenuController(const [])));
+    final bar = MenubarController(list);
+    addTearDown(bar.dispose);
+    bar.activate('view', openMenu: true);
+    bar.move(-1);
+    // The menu that closed gives focus back to its trigger.
+    bar.activate('view');
+    bar.move(-1);
+    expect(bar.open, 'file');
+  });
 }

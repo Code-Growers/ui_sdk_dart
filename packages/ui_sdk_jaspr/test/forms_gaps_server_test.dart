@@ -37,4 +37,25 @@ void main() {
     final response = await tester.request('/');
     expect(response.body, contains('Apple and 2 más'));
   });
+
+  // form-ssr.test.tsx
+  testServer(
+    "an autoResize textarea sizes to its text before the page runs, beside the author's style",
+    (tester) async {
+      tester.pumpComponent(
+        SdkInput(
+          id: 'note',
+          multiline: true,
+          autoResize: true,
+          controller: InputController(initial: 'Hello'),
+          attributes: const {'style': 'min-height:40px'},
+        ),
+      );
+      final response = await tester.request('/');
+      expect(
+        response.body,
+        contains('style="min-height:40px;field-sizing:content"'),
+      );
+    },
+  );
 }

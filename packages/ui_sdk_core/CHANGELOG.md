@@ -1,3 +1,8 @@
+## 0.1.0-dev.29
+
+- `MenubarController.move` goes on from the open menu, also when another trigger has focus.
+- Follow Vercel UI SDK at revision `3496a33`.
+
 ## 0.1.0-dev.28
 
 - An agent also asks about a stepper's first step with `confirm` when the stepper has no value yet, and when an undo goes back to that step.

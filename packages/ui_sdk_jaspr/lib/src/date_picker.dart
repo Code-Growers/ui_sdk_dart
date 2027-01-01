@@ -1,4 +1,5 @@
 import 'input_event.dart' show isKeyEvent;
+import 'input_source.dart';
 import 'client_render.dart';
 import 'component_validity.dart';
 import 'popup_return_focus.dart';
@@ -95,6 +96,7 @@ class _PickerState extends State<SdkDatePicker> {
   web.HTMLElement? get trigger =>
       web.document.getElementById('$id-trigger') as web.HTMLElement?;
   final returnPath = PopupReturnPath();
+  final inputSource = InputSource();
 
   late bool sheet = component.presentation.resolvesToSheet;
   web.HTMLInputElement? editor(int i) =>
@@ -256,6 +258,7 @@ class _PickerState extends State<SdkDatePicker> {
     if (rendersOnClient(context)) c.addListener(syncFocus);
     if (kIsWeb) {
       listenForm();
+      inputSource.attach();
       web.document.addEventListener('pointerdown', outside, true.toJS);
       web.document.addEventListener('focusin', outside, true.toJS);
       web.document.addEventListener('reset', reset, true.toJS);
@@ -277,6 +280,7 @@ class _PickerState extends State<SdkDatePicker> {
     stopFormEvents?.call();
     c.removeListener(syncFocus);
     if (kIsWeb) {
+      inputSource.dispose();
       web.document.removeEventListener('pointerdown', outside, true.toJS);
       web.document.removeEventListener('focusin', outside, true.toJS);
       web.document.removeEventListener('reset', reset, true.toJS);

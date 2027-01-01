@@ -171,4 +171,44 @@ void main() {
     );
     expect(submitted, ['two'], reason: 'Shift+Enter adds a line.');
   });
+
+  testClient('an authored textarea with autoResize grows with its text', (
+    tester,
+  ) async {
+    final text = InputController(initial: 'one');
+    var autoResize = true, color = 'red';
+    Component field() => SdkPrimitive(
+      definition: textareaPrimitive,
+      options: SdkInputOptions(controller: text, autoResize: autoResize),
+      builder: (_) => SdkDomPart(
+        slot: 'root',
+        tag: 'textarea',
+        id: 'grows',
+        attributes: {'rows': '1', 'style': 'color: $color'},
+      ),
+    );
+    late void Function(void Function()) update;
+    tester.pumpComponent(
+      StatefulBuilder(
+        builder: (_, setState) {
+          update = setState;
+          return field();
+        },
+      ),
+    );
+    await pumpEventQueue();
+    final area =
+        web.document.getElementById('grows') as web.HTMLTextAreaElement;
+    final one = area.offsetHeight;
+    text.setValue('one\ntwo\nthree');
+    await pumpEventQueue();
+    expect(area.offsetHeight, greaterThan(one + 20));
+    update(() => color = 'blue');
+    await pumpEventQueue();
+    expect(area.style.color, 'blue');
+    expect(area.offsetHeight, greaterThan(one + 20));
+    update(() => autoResize = false);
+    await pumpEventQueue();
+    expect(area.style.getPropertyValue('field-sizing'), isEmpty);
+  });
 }

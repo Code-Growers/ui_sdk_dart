@@ -155,4 +155,34 @@ void main() {
       });
     }
   });
+
+  group('pending tokens', () {
+    for (final (name, controlled) in [
+      ('the owner empties the value', true),
+      ('its token is removed', false),
+    ]) {
+      test('a loading token inserted after $name settles', () async {
+        late final TokenInputController c;
+        c = TokenInputController(
+          controlledValue: controlled ? const [] : null,
+          onChange: (change) {
+            if (controlled) c.syncValue(change.value);
+          },
+        );
+        c.insert([file]);
+        final (from, to) = (c.start, c.end);
+        if (controlled) {
+          c.syncValue(const []);
+        } else {
+          c.removeToken(tokens(c).single.id!);
+        }
+        expect(from, greaterThan(c.length));
+        final loaded = Future<InputToken?>.value(file);
+        expect(c.replacePending(from, to, file, loaded), isTrue);
+        expect(tokens(c).single.status, 'pending');
+        await settle(loaded);
+        expect(tokens(c).single.status, isNull);
+      });
+    }
+  });
 }

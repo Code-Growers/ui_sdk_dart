@@ -14,6 +14,7 @@ import 'dom_tree.dart'
     show canUsePopupTrigger, elementInTree, pageLocale, typeaheadLabel;
 import 'hidden_options.dart';
 import 'input_event.dart';
+import 'input_source.dart';
 import 'list_results_status.dart';
 import 'option_groups.dart';
 import 'choice_popup.dart';
@@ -145,6 +146,7 @@ class _SelectState extends State<SdkSelect> {
   }
 
   final returnPath = PopupReturnPath();
+  final inputSource = InputSource();
   String? valueLocale;
   int? closeOrder;
   void restoreTrigger() {
@@ -517,6 +519,7 @@ class _SelectState extends State<SdkSelect> {
     super.initState();
     if (rendersOnClient(context)) component.controller.addListener(refresh);
     if (kIsWeb) privateElements.add(keptElements);
+    if (kIsWeb) inputSource.attach();
     wasOpen = component.controller.isOpen;
     if (wasOpen) {
       if (kIsWeb) returnPath.open(preferBefore: true);
@@ -550,6 +553,7 @@ class _SelectState extends State<SdkSelect> {
     observation.dispose();
     component.controller.removeListener(refresh);
     if (kIsWeb) {
+      inputSource.dispose();
       web.document.removeEventListener('reset', reset, true.toJS);
       web.document.removeEventListener('focus', focusChanged, true.toJS);
     }

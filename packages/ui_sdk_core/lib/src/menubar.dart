@@ -134,9 +134,12 @@ class MenubarController with ControllerNotifications {
   void move(int delta) {
     final enabled = _enabled.toList();
     if (enabled.isEmpty) return;
-    var index = enabled.indexWhere((e) => e.id == _active);
-    if (index < 0 && _active != null) {
-      final current = entries.indexWhere((e) => e.id == _active);
+    // A menu that closes gives focus back to its trigger, which activates it
+    // while the next menu is already open.
+    final from = _open ?? _active;
+    var index = enabled.indexWhere((e) => e.id == from);
+    if (index < 0 && from != null) {
+      final current = entries.indexWhere((e) => e.id == from);
       index = entries.take(current).where((e) => !e.disabled).length;
       if (delta > 0) index--;
     }

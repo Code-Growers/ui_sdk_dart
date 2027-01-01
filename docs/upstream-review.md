@@ -1,6 +1,6 @@
-# Upstream review through 15e4f4b
+# Upstream review through 3496a33
 
-The catalogue is now pinned at `15e4f4b`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...15e4f4b19f7c0f1efaa51ce092f0d967758267c9)
+The catalogue is now pinned at `3496a33`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...3496a3354f0b138a6e10cd1225f379454d4bdfdc)
 
 ## Covered in Dart
 
@@ -479,3 +479,30 @@ Known differences:
 - Authored Flutter stepper parts move focus themselves, as they do for `onFocus`.
 
 No Dart counterpart: Web Components roots with `display: contents` (`92052a72`) and the scroll area in upstream's drawer examples (`a9b49ee2`).
+
+## Upstream review through 3496a33
+
+This January 1, 2027 snapshot covers [11 commits on main](https://github.com/vercel-labs/ui/compare/15e4f4b19f7c0f1efaa51ce092f0d967758267c9...3496a3354f0b138a6e10cd1225f379454d4bdfdc) after `15e4f4b`. Regenerating the catalogue and primitive schemas changed only the revision headers.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `a5f3cfe9` | Left and Right in a Flutter menubar move on from the menu that is open. Before, they stopped at the menu next to the first one, because its trigger took focus back as it closed. The cause differs from upstream's, and the upstream test covers both. |
+| `a3e7eba9` | A Jaspr dialog, alert dialog, drawer, popover, menu, select or date picker that a plain button opens from code gives focus back to that button in Safari, which doesn't focus a button it presses. A key press ends that, as upstream. |
+| `440ea5c3` | An authored Jaspr textarea with `autoResize` sets `field-sizing` where the browser supports it. Before, it grew only in browsers without it. `SdkInput` already rendered it on the server, with a new regression test. |
+| `5cb5bab6` | The indicator of Jaspr tabs, segmented controls and navigation menus follows its item when an item's padding changes in a list that keeps its size. Flutter lays its indicator out with the item. |
+
+These already worked in Dart. The first four have a new regression test, and the last one was tested in Jaspr before.
+
+- `ed0c0afd`: a controlled Jaspr number input keeps the caret after a step.
+- `ca3d8146`: a loading token inserted at a range past the end of a shorter value settles.
+- `bf0afaf4`: a controlled autocomplete filters by the text its owner kept after a pick.
+- `e925d1ec`: a Jaspr toast is described by a description that an update brings.
+- `3496a335`: Shift+F10 opens a context menu on every platform, in both renderers.
+
+Known differences:
+
+- In Flutter, a popup opened from code gives focus back to what had it before the press, or to its own trigger.
+- An authored Jaspr textarea gets `field-sizing` in the browser. To have it in the server's HTML too, the app adds it to the part's `style` when `autoResize` is set.
+- `Toaster.update` keeps the title and description it isn't given.
+
+No Dart counterpart: names in a slot's `direct` (`dde2401d`, Jaspr renders every attribute with the build) and a custom element's parts that bind a microtask later (`4e7ec82e`).
